@@ -1,0 +1,488 @@
+import { initAnki, sendToAnki } from './anki.js';
+
+// Initialise AnkiConnect URL from server config
+initAnki();
+
+const sentenceInput   = document.getElementById('sentence');
+const analyzeBtn      = document.getElementById('analyze-btn');
+const resetBtn        = document.getElementById('reset-btn');
+const sentenceDisplay = document.getElementById('sentence-display');
+const grammarSection  = document.getElementById('grammar-section');
+const grammarInput    = document.getElementById('grammar-point');
+const noGrammarCheck  = document.getElementById('no-grammar-check');
+
+noGrammarCheck.addEventListener('change', () => {
+  grammarInput.disabled = noGrammarCheck.checked;
+  if (noGrammarCheck.checked) grammarInput.value = '';
+});
+const vocabSection    = document.getElementById('vocab-section');
+const vocabList       = document.getElementById('vocab-list');
+const vocabInput      = document.getElementById('vocab-input');
+const vocabAddBtn     = document.getElementById('vocab-add-btn');
+const generateBtn     = document.getElementById('generate-btn');
+const resultSection   = document.getElementById('result-section');
+const resultContent   = document.getElementById('result-content');
+const sendAnkiBtn     = document.getElementById('send-anki-btn');
+const newCardBtn      = document.getElementById('new-card-btn');
+
+let lastGeneratedCard = null;
+let lastTokens = null;
+
+// ── Vocab state ──────────────────────────────────────────────
+const vocabWords = new Set();
+
+function addVocabWord(word) {
+  word = word.trim();
+  if (!word || vocabWords.has(word)) return;
+  vocabWords.add(word);
+  renderVocabList();
+}
+
+function removeVocabWord(word) {
+  vocabWords.delete(word);
+  renderVocabList();
+}
+
+function renderVocabList() {
+  vocabList.innerHTML = '';
+  vocabWords.forEach(word => {
+    const li = document.createElement('li');
+    li.className = 'vocab-item';
+
+    const span = document.createElement('span');
+    span.textContent = word;
+
+    const btn = document.createElement('button');
+    btn.className = 'btn-icon btn-icon--remove';
+    btn.title = 'Supprimer';
+    btn.textContent = '×';
+    btn.addEventListener('click', () => removeVocabWord(word));
+
+    li.appendChild(span);
+    li.appendChild(btn);
+    vocabList.appendChild(li);
+  });
+}
+
+vocabAddBtn.addEventListener('click', () => {
+  addVocabWord(vocabInput.value);
+  vocabInput.value = '';
+  vocabInput.focus();
+});
+
+vocabInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') vocabAddBtn.click();
+});
+
+// ── Sentence input ───────────────────────────────────────────
+sentenceInput.addEventListener('input', () => {
+  analyzeBtn.disabled = sentenceInput.value.trim() === '';
+});
+
+analyzeBtn.addEventListener('click', async () => {
+  const sentence = sentenceInput.value.trim();
+  if (!sentence) return;
+
+  setLoading(true);
+
+  try {
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sentence }),
+    });
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const tokens = await response.json();
+    lastTokens = tokens;
+    showTokenDisplay(tokens);
+  } catch (err) {
+    sentenceDisplay.innerHTML = `<p class="error">Erreur : ${err.message}</p>`;
+    sentenceDisplay.classList.remove('hidden');
+    sentenceInput.classList.add('hidden');
+  } finally {
+    setLoading(false);
+  }
+});
+
+function resetAll() {
+  sentenceDisplay.classList.add('hidden');
+  sentenceDisplay.innerHTML = '';
+  sentenceInput.value = '';
+  sentenceInput.classList.remove('hidden');
+  sentenceInput.focus();
+  resetBtn.classList.add('hidden');
+  analyzeBtn.classList.remove('hidden');
+  analyzeBtn.disabled = true;
+  grammarSection.classList.add('hidden');
+  document.getElementById('grammar-point').value = '';
+  noGrammarCheck.checked = false;
+  grammarInput.disabled = false;
+  vocabSection.classList.add('hidden');
+  vocabWords.clear();
+  renderVocabList();
+  resultSection.classList.add('hidden');
+  resultContent.innerHTML = '';
+  sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
+  sendAnkiBtn.disabled = false;
+  sendAnkiBtn.classList.remove('btn-generate--success');
+  newCardBtn.classList.add('hidden');
+  lastGeneratedCard = null;
+  lastTokens = null;
+}
+
+resetBtn.addEventListener('click', resetAll);
+newCardBtn.addEventListener('click', resetAll);
+
+function setLoading(loading) {
+  analyzeBtn.disabled = loading;
+  analyzeBtn.textContent = loading ? 'Analyse…' : 'Analyser';
+}
+
+function showTokenDisplay(tokens) {
+  sentenceDisplay.innerHTML = '';
+
+  tokens.forEach(token => {
+    const span = document.createElement('span');
+    span.className = 'token' + (token.partOfSpeech === '記号' ? ' token--punct' : '');
+    span.textContent = token.surface;
+    span.dataset.pos = token.partOfSpeech ?? '';
+
+    if (token.reading && token.reading !== token.surface) {
+      span.dataset.reading = token.reading;
+    }
+    if (token.baseForm) {
+      span.dataset.baseForm = token.baseForm;
+    }
+
+    // Double-click adds the base form (or surface if no base form) to vocab
+    if (token.partOfSpeech !== '記号') {
+      span.addEventListener('dblclick', () => {
+        const word = span.dataset.baseForm || token.surface;
+        addVocabWord(word);
+        // Brief visual feedback
+        span.classList.add('token--added');
+        setTimeout(() => span.classList.remove('token--added'), 600);
+      });
+    }
+
+    sentenceDisplay.appendChild(span);
+  });
+
+  sentenceInput.classList.add('hidden');
+  sentenceDisplay.classList.remove('hidden');
+  analyzeBtn.classList.add('hidden');
+  resetBtn.classList.remove('hidden');
+  grammarSection.classList.remove('hidden');
+  vocabSection.classList.remove('hidden');
+  document.getElementById('grammar-point').focus();
+}
+
+
+// ── Generate Card ────────────────────────────────────────────
+generateBtn.addEventListener('click', async () => {
+  const sentence        = sentenceInput.value.trim() || sentenceDisplay.textContent.trim();
+  const noGrammar       = noGrammarCheck.checked;
+  const grammarPoint    = noGrammar ? null : document.getElementById('grammar-point').value.trim();
+  const vocabularyWords = [...vocabWords];
+
+  generateBtn.disabled = true;
+  generateBtn.textContent = '⏳ Génération…';
+  resultSection.classList.add('hidden');
+  lastGeneratedCard = null;
+
+  try {
+    const response = await fetch('/api/cards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sentence, grammarPoint, vocabularyWords }),
+    });
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    lastGeneratedCard = await response.json();
+    renderResult(lastGeneratedCard);
+  } catch (err) {
+    resultContent.innerHTML = `<p class="error">Erreur : ${err.message}</p>`;
+    resultSection.classList.remove('hidden');
+  } finally {
+    generateBtn.disabled = false;
+    generateBtn.textContent = '✦ Generate Card';
+  }
+});
+
+sendAnkiBtn.addEventListener('click', async () => {
+  if (!lastGeneratedCard) return;
+
+  sendAnkiBtn.disabled = true;
+  sendAnkiBtn.textContent = '⏳ Envoi…';
+
+  // Clear previous errors
+  resultSection.querySelectorAll('.error').forEach(el => el.remove());
+
+  try {
+    const noteId = await sendToAnki(lastGeneratedCard);
+    sendAnkiBtn.textContent = `✓ Ajouté (#${noteId})`;
+    sendAnkiBtn.classList.add('btn-generate--success');
+    newCardBtn.classList.remove('hidden');
+  } catch (err) {
+    sendAnkiBtn.disabled = false;
+    sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
+    const errEl = document.createElement('p');
+    errEl.className = 'error';
+    errEl.textContent = `Erreur Anki : ${err.message}`;
+    resultSection.querySelector('.btn-row').prepend(errEl);
+  }
+});
+
+function renderResult(card) {
+  resultContent.innerHTML = '';
+
+  // Sentence with furigana (read-only)
+  const sentenceEl = createEl('div', { class: 'result-sentence' });
+  sentenceEl.innerHTML = lastTokens ? toRubyHtml(lastTokens) : escapeHtml(card.sentence);
+  resultContent.appendChild(sentenceEl);
+
+  // Translation row
+  resultContent.appendChild(buildInlineEditRow({
+    label:     'Traduction',
+    getValue:  () => lastGeneratedCard.translation,
+    setValue:  v  => { lastGeneratedCard.translation = v; },
+    inputClass: 'result-translation-input',
+    displayClass: 'result-translation',
+  }));
+
+  // Grammar section
+  if (card.grammar) {
+    resultContent.appendChild(buildGrammarSection(card.grammar));
+  }
+
+  // Vocabulary section
+  if (card.vocabulary?.length) {
+    resultContent.appendChild(buildVocabSection(card.vocabulary));
+  }
+
+  sendAnkiBtn.disabled = false;
+  sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
+  sendAnkiBtn.classList.remove('btn-generate--success');
+  resultSection.classList.remove('hidden');
+  resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── Generic single-field inline edit row ─────────────────────
+function buildInlineEditRow({ label, getValue, setValue, inputClass = 'result-edit-input', displayClass = '' }) {
+  const row = createEl('div', { class: 'result-inline-row' });
+  row.appendChild(createEl('span', { class: 'result-label' }, label));
+
+  const display = createEl('span', { class: displayClass });
+  display.textContent = getValue();
+
+  const editBtn = createEl('button', { class: 'btn-inline-edit', title: 'Modifier' }, '✏️');
+
+  const activate = () => {
+    const input     = createEl('input', { type: 'text', class: inputClass });
+    input.value     = getValue();
+    const confirmBtn = createEl('button', { class: 'btn-inline-confirm' }, '✓');
+    const cancelBtn  = createEl('button', { class: 'btn-inline-cancel', title: 'Annuler' }, '✕');
+
+    const confirm = () => {
+      const val = input.value.trim() || input.value;
+      setValue(val);
+      display.textContent = val;
+      restore();
+    };
+    const cancel = () => restore();
+
+    const restore = () => {
+      input.replaceWith(display);
+      confirmBtn.remove();
+      cancelBtn.replaceWith(editBtn);
+    };
+
+    confirmBtn.addEventListener('click', confirm);
+    cancelBtn.addEventListener('click', cancel);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  confirm();
+      if (e.key === 'Escape') cancel();
+    });
+
+    display.replaceWith(input);
+    editBtn.replaceWith(cancelBtn);
+    row.insertBefore(confirmBtn, cancelBtn);
+    input.focus();
+    input.select();
+  };
+
+  editBtn.addEventListener('click', activate);
+  row.append(display, editBtn);
+  return row;
+}
+
+// ── Grammar section ───────────────────────────────────────────
+function buildGrammarSection(grammar) {
+  const section = createEl('div', { class: 'result-section' });
+
+  const header = createEl('div', { class: 'result-section-header' });
+  header.appendChild(createEl('span', { class: 'result-label' }, 'Grammaire'));
+  const editBtn = createEl('button', { class: 'btn-inline-edit', title: 'Modifier la grammaire' }, '✏️');
+  header.appendChild(editBtn);
+  section.appendChild(header);
+
+  const body = createEl('div', { class: 'grammar-body' });
+  renderGrammarBody(body, grammar);
+  section.appendChild(body);
+
+  editBtn.addEventListener('click', () => {
+    editBtn.style.display = 'none';
+    body.innerHTML = '';
+
+    const titleInput = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input', placeholder: 'Titre' }), { value: grammar.title });
+    const defInput   = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input', placeholder: 'Définition' }), { value: grammar.definition });
+    const constInput = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input', placeholder: 'Construction' }), { value: grammar.construction });
+    const btnRow     = createEl('div', { class: 'edit-btn-row' });
+    const confirmBtn = createEl('button', { class: 'btn-inline-confirm' }, '✓ Valider');
+    const cancelBtn  = createEl('button', { class: 'btn-inline-cancel' }, '✕ Annuler');
+    btnRow.append(confirmBtn, cancelBtn);
+
+    const confirm = () => {
+      grammar.title        = titleInput.value.trim() || grammar.title;
+      grammar.definition   = defInput.value.trim()   || grammar.definition;
+      grammar.construction = constInput.value.trim() || grammar.construction;
+      renderGrammarBody(body, grammar);
+      editBtn.style.display = '';
+    };
+    const cancel = () => {
+      renderGrammarBody(body, grammar);
+      editBtn.style.display = '';
+    };
+
+    confirmBtn.addEventListener('click', confirm);
+    cancelBtn.addEventListener('click', cancel);
+    [titleInput, defInput, constInput].forEach(el =>
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter')  confirm();
+        if (e.key === 'Escape') cancel();
+      })
+    );
+
+    body.append(titleInput, defInput, constInput, btnRow);
+    titleInput.focus();
+  });
+
+  return section;
+}
+
+function renderGrammarBody(body, grammar) {
+  body.innerHTML = '';
+  const strong = createEl('strong', {}, grammar.title);
+  const sep    = document.createTextNode(` — ${grammar.definition}`);
+  const constr = createEl('div', { class: 'result-construction' }, grammar.construction);
+  body.append(strong, sep, constr);
+}
+
+// ── Vocabulary section ────────────────────────────────────────
+function buildVocabSection(vocabulary) {
+  const section = createEl('div', { class: 'result-section' });
+  section.appendChild(createEl('span', { class: 'result-label' }, 'Vocabulaire'));
+
+  const ul = createEl('ul', { class: 'result-vocab' });
+  vocabulary.forEach((v, i) => ul.appendChild(buildVocabItem(v, i)));
+  section.appendChild(ul);
+  return section;
+}
+
+function buildVocabItem(v, index) {
+  const li = createEl('li', { class: 'result-vocab-item' });
+  renderVocabItemView(li, v, index);
+  return li;
+}
+
+function renderVocabItemView(li, v, index) {
+  li.innerHTML = '';
+
+  const display = createEl('span', { class: 'vocab-item-display' });
+  const strong  = createEl('strong', {}, v.dictionaryForm);
+  display.appendChild(strong);
+  if (v.reading) {
+    display.appendChild(document.createTextNode(' '));
+    display.appendChild(createEl('span', { class: 'result-reading' }, v.reading));
+  }
+  display.appendChild(document.createTextNode(' '));
+  display.appendChild(createEl('span', { class: 'result-pos' }, v.partOfSpeech ?? ''));
+  display.appendChild(document.createTextNode(` — ${v.definition}`));
+
+  const editBtn = createEl('button', { class: 'btn-inline-edit', title: 'Modifier' }, '✏️');
+  editBtn.addEventListener('click', () => enterVocabItemEdit(li, v, index));
+
+  const deleteBtn = createEl('button', { class: 'btn-inline-delete', title: 'Supprimer' }, '×');
+  deleteBtn.addEventListener('click', () => {
+    lastGeneratedCard.vocabulary.splice(index, 1);
+    li.remove();
+  });
+
+  li.append(display, editBtn, deleteBtn);
+}
+
+function enterVocabItemEdit(li, v, index) {
+  // Snapshot original values for cancel
+  const orig = { dictionaryForm: v.dictionaryForm, reading: v.reading, definition: v.definition };
+
+  li.innerHTML = '';
+
+  const dictInput  = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input result-edit-input--sm', placeholder: 'Forme dict.' }), { value: v.dictionaryForm });
+  const readInput  = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input result-edit-input--sm', placeholder: 'Lecture' }),     { value: v.reading ?? '' });
+  const defInput   = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input', placeholder: 'Définition' }),                        { value: v.definition });
+  const confirmBtn = createEl('button', { class: 'btn-inline-confirm' }, '✓');
+  const cancelBtn  = createEl('button', { class: 'btn-inline-cancel',  title: 'Annuler' }, '✕');
+
+  const confirm = () => {
+    v.dictionaryForm = dictInput.value.trim() || v.dictionaryForm;
+    v.reading        = readInput.value.trim();
+    v.definition     = defInput.value.trim()  || v.definition;
+    lastGeneratedCard.vocabulary[index] = v;
+    renderVocabItemView(li, v, index);
+  };
+  const cancel = () => {
+    Object.assign(v, orig);
+    renderVocabItemView(li, v, index);
+  };
+
+  confirmBtn.addEventListener('click', confirm);
+  cancelBtn.addEventListener('click', cancel);
+  [dictInput, readInput, defInput].forEach(el =>
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  confirm();
+      if (e.key === 'Escape') cancel();
+    })
+  );
+
+  li.append(dictInput, readInput, defInput, confirmBtn, cancelBtn);
+  dictInput.focus();
+}
+
+// ── Furigana helpers ──────────────────────────────────────────
+function toRubyHtml(tokens) {
+  return tokens.map(token => {
+    const { surface, reading, partOfSpeech } = token;
+    if (partOfSpeech !== '記号' && reading && reading !== surface) {
+      return `<ruby>${escapeHtml(surface)}<rt>${escapeHtml(reading)}</rt></ruby>`;
+    }
+    return escapeHtml(surface);
+  }).join('');
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ── DOM helper ────────────────────────────────────────────────
+function createEl(tag, attrs = {}, text = null) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') el.className = v;
+    else el.setAttribute(k, v);
+  }
+  if (text !== null) el.textContent = text;
+  return el;
+}

@@ -1,0 +1,98 @@
+package org.chelonix.anki.anki;
+
+import org.chelonix.anki.card.AnkiCard;
+import org.chelonix.anki.card.VocabularyItem;
+import org.chelonix.anki.card.PartOfSpeech;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Maps an {@link AnkiCard} to a flat map of Anki note fields,
+ * matching the front/back templates.
+ */
+public class AnkiNoteMapper {
+
+    private AnkiNoteMapper() {}
+
+    /**
+     * Converts an {@link AnkiCard} into a field map ready to send to AnkiConnect.
+     * Vocabulary is pre-rendered as HTML since Anki templates don't support loops.
+     */
+    public static Map<String, String> toFields(AnkiCard card, String sentenceWithFurigana) {
+        Map<String, String> fields = new LinkedHashMap<>();
+
+        fields.put("Sentence",             card.sentence());
+        fields.put("SentenceWithFurigana", sentenceWithFurigana != null ? sentenceWithFurigana : card.sentence());
+        fields.put("Translation",          card.translation());
+        fields.put("Image",       "");  // to be filled with generated image later
+
+        if (card.grammar() != null) {
+            fields.put("GrammarPoint",        card.grammar().title());
+            fields.put("GrammarDefinition",   card.grammar().definition());
+            fields.put("GrammarConstruction", card.grammar().construction());
+        } else {
+            fields.put("GrammarPoint",        "");
+            fields.put("GrammarDefinition",   "");
+            fields.put("GrammarConstruction", "");
+        }
+
+        fields.put("Vocabulary", renderVocabularyHtml(card));
+
+        return fields;
+    }
+
+    private static String renderVocabularyHtml(AnkiCard card) {
+        if (card.vocabulary() == null || card.vocabulary().isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (VocabularyItem item : card.vocabulary()) {
+            sb.append("<div class=\"vocab-item\">");
+
+            sb.append("<div class=\"vocab-meta\">");
+            sb.append("<span class=\"vocab-word\">").append(item.dictionaryForm()).append("</span>");
+            if (item.reading() != null && !item.reading().isBlank()) {
+                sb.append("<span class=\"vocab-reading\">").append(item.reading()).append("</span>");
+            }
+            sb.append("<span class=\"word-type ").append(wordTypeCssClass(item.partOfSpeech())).append("\">")
+              .append(wordTypeLabel(item.partOfSpeech()))
+              .append("</span>");
+            sb.append("</div>");
+
+            sb.append("<div class=\"vocab-definition\">").append(item.definition()).append("</div>");
+            sb.append("</div>");
+        }
+        return sb.toString();
+    }
+
+    private static String wordTypeLabel(PartOfSpeech pos) {
+        if (pos == null) return "";
+        return switch (pos) {
+            case VERB_TRANSITIVE   -> "vt.";
+            case VERB_INTRANSITIVE -> "vi.";
+            case VERB_SURU         -> "vs.";
+            case ADJ_I             -> "i-adj.";
+            case ADJ_NA            -> "na-adj.";
+            case NOUN              -> "n.";
+            case ADVERB            -> "adv.";
+            case EXPRESSION        -> "exp.";
+            case OTHER             -> "";
+        };
+    }
+
+    private static String wordTypeCssClass(PartOfSpeech pos) {
+        if (pos == null) return "type-other";
+        return switch (pos) {
+            case VERB_TRANSITIVE   -> "type-verb-tr";
+            case VERB_INTRANSITIVE -> "type-verb-intr";
+            case VERB_SURU         -> "type-verb-suru";
+            case ADJ_I             -> "type-adj-i";
+            case ADJ_NA            -> "type-adj-na";
+            case NOUN              -> "type-noun";
+            case ADVERB            -> "type-adverb";
+            case EXPRESSION        -> "type-expression";
+            case OTHER             -> "type-other";
+        };
+    }
+}

@@ -1,0 +1,30 @@
+{{#SentenceWithFurigana}}
+<div class="sentence-furigana">{{furigana:SentenceWithFurigana}}</div>
+{{/SentenceWithFurigana}}
+{{^SentenceWithFurigana}}
+<div class="sentence-furigana">{{Sentence}}</div>
+{{/SentenceWithFurigana}}
+
+<div class="translation">{{Translation}}</div>
+
+{{#Image}}
+<div class="image-section">
+  {{Image}}
+</div>
+{{/Image}}
+
+{{#GrammarPoint}}
+<div class="section grammar-section">
+  <div class="section-title">文法 Grammar</div>
+  <div class="grammar-point">{{GrammarPoint}}</div>
+  <div class="grammar-definition">{{GrammarDefinition}}</div>
+  <div class="grammar-construction">{{GrammarConstruction}}</div>
+</div>
+{{/GrammarPoint}}
+
+{{#Vocabulary}}
+<div class="section vocab-section">
+  <div class="section-title">単語 Vocabulaire</div>
+  {{Vocabulary}}
+</div>
+{{/Vocabulary}}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anki Card Agent</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🃏 Anki Card Agent</h1>
+      <p class="subtitle">Génère des cartes Anki pour apprendre le japonais</p>
+    </header>
+
+    <main>
+      <section class="input-section">
+        <label for="sentence" class="field-label">
+          Phrase d'exemple
+          <span class="hint">Une phrase en japonais à analyser</span>
+        </label>
+
+        <textarea
+          id="sentence"
+          placeholder="例：週末に映画を見ることがある。"
+          rows="3"
+          autofocus
+        ></textarea>
+
+        <!-- Replaces the textarea after analysis: tokens displayed inline -->
+        <div id="sentence-display" class="sentence-display hidden"></div>
+
+        <div class="btn-row">
+          <button id="analyze-btn" class="btn-primary" disabled>Analyser</button>
+          <button id="reset-btn" class="btn-secondary hidden">Modifier</button>
+        </div>
+      </section>
+
+      <section id="grammar-section" class="input-section hidden" style="margin-top: 16px;">
+        <div class="field-label">
+          Point de grammaire
+        </div>
+        <label class="checkbox-label">
+          <input type="checkbox" id="no-grammar-check" />
+          Pas de point de grammaire dans cette phrase
+        </label>
+        <input
+          type="text"
+          id="grammar-point"
+          placeholder="ex : 〜ことがある"
+        />
+      </section>
+
+      <section id="vocab-section" class="input-section hidden" style="margin-top: 16px;">
+        <div class="field-label">
+          Vocabulaire
+          <span class="hint">Double-cliquez sur un mot de la phrase, ou saisissez-le manuellement</span>
+        </div>
+
+        <ul id="vocab-list" class="vocab-list"></ul>
+
+        <div class="vocab-input-row">
+          <input
+            type="text"
+            id="vocab-input"
+            placeholder="Ajouter un mot…"
+            autocomplete="off"
+          />
+          <button id="vocab-add-btn" class="btn-icon" title="Ajouter">Add</button>
+        </div>
+
+        <div class="btn-row" style="margin-top: 8px;">
+          <button id="generate-btn" class="btn-generate">✦ Generate Card</button>
+        </div>
+      </section>
+
+      <section id="result-section" class="input-section hidden" style="margin-top: 16px;">
+        <div id="result-content"></div>
+        <div class="btn-row" style="margin-top: 16px;">
+          <button id="send-anki-btn" class="btn-generate">🗂 Envoyer à Anki</button>
+          <button id="new-card-btn" class="btn-secondary hidden">＋ Nouvelle carte</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

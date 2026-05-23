@@ -1,0 +1,134 @@
+/* ── Base ───────────────────────────────────────────────────── */
+.card {
+  font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 18px;
+  color: #1a1a2e;
+  background: #f9f7f2;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 20px;
+  line-height: 1.7;
+}
+
+/* ── Sentence (front & back) ────────────────────────────────── */
+.sentence {
+  font-size: 2em;
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 12px;
+  color: #16213e;
+}
+
+/* ── Translation ────────────────────────────────────────────── */
+.translation {
+  text-align: center;
+  font-size: 1.1em;
+  color: #555;
+  font-style: italic;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #ddd;
+}
+
+/* ── Image ──────────────────────────────────────────────────── */
+.image-section {
+  text-align: center;
+  margin-bottom: 20px;
+}
+.image-section img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+
+/* ── Sections (grammar + vocab) ─────────────────────────────── */
+.section {
+  background: #fff;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+}
+
+.section-title {
+  font-size: 0.72em;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #888;
+  margin-bottom: 8px;
+}
+
+/* ── Grammar ────────────────────────────────────────────────── */
+.grammar-point {
+  font-size: 1.3em;
+  font-weight: bold;
+  color: #0f3460;
+  margin-bottom: 6px;
+}
+.grammar-definition {
+  color: #333;
+  margin-bottom: 6px;
+}
+.grammar-construction {
+  display: inline-block;
+  background: #e8f0fe;
+  color: #1a4db8;
+  font-family: monospace;
+  font-size: 0.95em;
+  padding: 3px 10px;
+  border-radius: 4px;
+}
+
+/* ── Vocabulary ─────────────────────────────────────────────── */
+.vocab-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0ede6;
+}
+.vocab-item:last-child {
+  border-bottom: none;
+}
+.vocab-word {
+  font-size: 1.2em;
+  font-weight: bold;
+  color: #16213e;
+}
+.vocab-reading {
+  font-size: 0.8em;
+  color: #888;
+}
+.vocab-meta {
+  grid-column: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.vocab-definition {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: #444;
+}
+.word-type {
+  display: inline-block;
+  font-size: 0.7em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.type-verb-tr   { background: #fde8e8; color: #b91c1c; }
+.type-verb-intr { background: #e8f5e9; color: #2e7d32; }
+.type-verb-suru { background: #fce4ec; color: #880e4f; }
+.type-adj-i     { background: #fff3e0; color: #e65100; }
+.type-adj-na    { background: #f3e5f5; color: #7b1fa2; }
+.type-noun      { background: #e3f2fd; color: #1565c0; }
+.type-adverb    { background: #e8eaf6; color: #283593; }
+.type-expression{ background: #f9fbe7; color: #558b2f; }
+.type-other     { background: #f5f5f5; color: #616161; }

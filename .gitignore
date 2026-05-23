@@ -1,0 +1,16 @@
+target/
+.quarkus/
+*.class
+
+# Environment / secrets
+.env
+*.env
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# OS
+.DS_Store
