@@ -81,7 +81,18 @@ No other wiring is needed.
 Vanilla JS in `src/main/resources/META-INF/resources/` — no build step, served directly by Quarkus. `app.js` handles UI logic; `anki.js` is a dedicated module for the AnkiConnect call.
 
 ### Configuration
-Copy `.env.example` to `.env` and set `GEMINI_API_KEY`. All tuneable properties are in `src/main/resources/application.properties` (`anki.connect-url`, `anki.deck-name`, `anki.note-type`, `anki.furigana.provider`, Gemini model id).
+Copy `.env.example` to `.env` and set `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. All tuneable properties are in `src/main/resources/application.properties` (`anki.connect-url`, `anki.deck-name`, `anki.note-type`, `anki.furigana.provider`, Gemini model id, `anki.allowed-emails`).
+
+### Google OAuth setup
+Create an OAuth 2.0 client ID in [Google Cloud Console](https://console.cloud.google.com/) (Web application type). Add the authorized redirect URI: `http://localhost:8080/` (adjust for production). Add allowed users to `anki.allowed-emails` in `application.properties` (comma-separated).
+
+### Authentication architecture
+- `quarkus-oidc` with `application-type=web-app` handles the Google OIDC redirect flow and manages sessions via cookies
+- `EmailAllowlistAugmentor` (`security` package) grants the `"user"` role only if the authenticated email is in `anki.allowed-emails`
+- All `/api/*` endpoints require `"user"` role via both `@RolesAllowed("user")` on resources AND an HTTP permission policy in `application.properties`
+- `GET /api/auth/me` returns `{email}` for the authenticated user; the frontend calls it with `{redirect:'manual'}` on load to detect auth state (`opaqueredirect` = not authenticated, `403` = not in allowlist, `200` = authorized)
+- `GET /logout` triggers Quarkus OIDC session logout then redirects to `/`
+- In `%test` profile OIDC is disabled; tests use `@TestSecurity(user="...", roles={"user"})` instead
 
 ### Anki note type fields
 The expected Anki note type fields are: `Sentence`, `SentenceWithFurigana`, `Translation`, `Image`, `GrammarPoint`, `GrammarDefinition`, `GrammarConstruction`, `Vocabulary`. HTML templates are in `src/main/resources/anki-templates/`.
