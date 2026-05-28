@@ -15,7 +15,7 @@ body {
 /* ── Layout ─────────────────────────────────────────────────── */
 .container {
   width: 100%;
-  max-width: 680px;
+  max-width: 800px;
 }
 
 /* ── Header ─────────────────────────────────────────────────── */
@@ -571,3 +571,67 @@ input[type="text"]:disabled {
   color: #888;
   letter-spacing: 0.02em;
 }
+
+/* ── Auth ────────────────────────────────────────────────────── */
+.hidden { display: none !important; }
+
+.auth-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 44px;
+  background: #0f3460;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 0 24px;
+  font-size: 0.875rem;
+  z-index: 100;
+}
+
+.auth-bar .auth-email { opacity: 0.8; }
+
+.auth-bar .btn-secondary {
+  font-size: 0.8rem;
+  padding: 4px 12px;
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.4);
+}
+
+.auth-bar .btn-secondary:hover { background: rgba(255,255,255,0.15); }
+
+/* Push app content below auth bar when bar is visible */
+.auth-bar:not(.hidden) ~ #app-content { padding-top: 44px; }
+
+#app-content {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.auth-screen {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 48px 40px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  text-align: center;
+  max-width: 400px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-card h1 { font-size: 1.8rem; font-weight: 800; color: #0f3460; }
+.auth-card p  { color: #666; font-size: 0.95rem; }
+.btn-sm { font-size: 0.8rem; padding: 4px 12px; }

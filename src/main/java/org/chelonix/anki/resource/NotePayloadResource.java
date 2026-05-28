@@ -1,5 +1,6 @@
 package org.chelonix.anki.resource;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -22,6 +23,7 @@ import java.util.List;
 @Path("/api/anki")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@RolesAllowed("user")
 @Tag(name = "Anki", description = "Anki integration helpers")
 public class NotePayloadResource {
 

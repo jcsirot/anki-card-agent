@@ -1,7 +1,38 @@
 import { initAnki, sendToAnki } from './anki.js';
 
-// Initialise AnkiConnect URL from server config
-initAnki();
+// ── Auth check ────────────────────────────────────────────────
+// Must run before any protected API call (including initAnki which calls /api/anki/config).
+async function checkAuth() {
+  const res = await fetch('/api/auth/me', { redirect: 'manual' });
+
+  if (res.type === 'opaqueredirect') {
+    // Not authenticated: Quarkus redirected us to Google login
+    document.getElementById('login-section').classList.remove('hidden');
+    return false;
+  }
+
+  if (res.status === 403) {
+    // Authenticated but email not in the allowlist
+    document.getElementById('forbidden-section').classList.remove('hidden');
+    return false;
+  }
+
+  if (res.ok) {
+    const user = await res.json();
+    document.getElementById('user-email').textContent = user.email;
+    document.getElementById('auth-bar').classList.remove('hidden');
+    document.getElementById('app-content').classList.remove('hidden');
+    // Only initialise AnkiConnect config after we know the user is authenticated
+    initAnki();
+    return true;
+  }
+
+  // Unexpected error — show a generic message
+  document.getElementById('login-section').classList.remove('hidden');
+  return false;
+}
+
+checkAuth();
 
 const sentenceInput   = document.getElementById('sentence');
 const analyzeBtn      = document.getElementById('analyze-btn');

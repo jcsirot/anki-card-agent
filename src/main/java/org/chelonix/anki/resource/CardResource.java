@@ -3,6 +3,7 @@ package org.chelonix.anki.resource;
 import org.chelonix.anki.agent.AnkiCardAiService;
 import org.chelonix.anki.card.AnkiCard;
 import org.chelonix.anki.card.CardRequest;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -15,6 +16,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 @Path("/api/cards")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@RolesAllowed("user")
 @Tag(name = "Anki Cards", description = "Generate Anki flashcards for Japanese learning")
 public class CardResource {
 

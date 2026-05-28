@@ -7,6 +7,31 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Auth bar: shown when authenticated -->
+  <div id="auth-bar" class="auth-bar hidden">
+    <span id="user-email" class="auth-email"></span>
+    <a href="/logout" class="btn-secondary btn-sm">Se déconnecter</a>
+  </div>
+
+  <!-- Login screen: shown when not authenticated -->
+  <div id="login-section" class="auth-screen hidden">
+    <div class="auth-card">
+      <h1>🃏 Anki Card Agent</h1>
+      <p>Connectez-vous pour accéder à l'application.</p>
+      <a id="login-btn" href="/api/auth/me" class="btn-primary">Se connecter avec Google</a>
+    </div>
+  </div>
+
+  <!-- Forbidden screen: authenticated but email not in allowlist -->
+  <div id="forbidden-section" class="auth-screen hidden">
+    <div class="auth-card">
+      <h1>🃏 Anki Card Agent</h1>
+      <p class="error">Accès refusé : votre compte Google n'est pas autorisé.</p>
+      <a href="/logout" class="btn-secondary">Se déconnecter</a>
+    </div>
+  </div>
+
+  <div id="app-content" class="hidden">
   <div class="container">
     <header>
       <h1>🃏 Anki Card Agent</h1>
@@ -82,7 +107,8 @@
         </div>
       </section>
     </main>
-  </div>
+    </div><!-- /.container -->
+  </div><!-- /#app-content -->
 
   <script type="module" src="app.js"></script>
 </body>

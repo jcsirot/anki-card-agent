@@ -1,6 +1,7 @@
 package org.chelonix.anki.analysis;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
 import org.junit.jupiter.api.Test;
 
 import static io.restassured.RestAssured.given;
@@ -10,6 +11,7 @@ import static org.hamcrest.Matchers.*;
 class AnalysisResourceTest {
 
     @Test
+    @TestSecurity(user = "test@example.com", roles = {"user"})
     void testAnalyzeSentence() {
         given()
             .contentType("application/json")
