@@ -11,12 +11,13 @@
 }
 
 /* ── Sentence (front & back) ────────────────────────────────── */
-.sentence {
-  font-size: 2em;
+.sentence, .sentence-furigana {
+  font-size: 1.8em;
   font-weight: bold;
   text-align: center;
   margin-bottom: 12px;
   color: #16213e;
+  line-height: 1.6;
 }
 
 /* ── Translation ────────────────────────────────────────────── */
