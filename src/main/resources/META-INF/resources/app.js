@@ -1,4 +1,5 @@
-import { initAnki, sendToAnki } from './anki.js';
+import { initAnki, sendToAnki, checkModelExists, createAnkiModel, ankiTemplatesUpToDate, updateAnkiTemplates } from './anki.js';
+import { initConfigPage } from './config-page.js';
 
 // ── Auth check ────────────────────────────────────────────────
 // Must run before any protected API call (including initAnki which calls /api/anki/config).
@@ -23,7 +24,8 @@ async function checkAuth() {
     document.getElementById('auth-bar').classList.remove('hidden');
     document.getElementById('app-content').classList.remove('hidden');
     // Only initialise AnkiConnect config after we know the user is authenticated
-    initAnki();
+    await initAnki();
+    checkAnkiModel();
     return true;
   }
 
@@ -32,7 +34,89 @@ async function checkAuth() {
   return false;
 }
 
+// ── Anki model check (at login) ───────────────────────────────
+async function checkAnkiModel() {
+  let noteType;
+  try {
+    const res = await fetch('/api/anki/config');
+    ({ noteType } = res.ok ? await res.json() : {});
+    if (!noteType) return;
+    const exists = await checkModelExists(noteType);
+    if (exists) {
+      // Model exists — check if templates are up to date
+      checkAnkiTemplates(noteType);
+      return;
+    }
+  } catch {
+    // Anki not reachable — skip silently, user will notice when sending a card
+    return;
+  }
+
+  // Note type missing: show modal
+  const modal = document.getElementById('anki-model-modal');
+  document.getElementById('anki-model-name').textContent = noteType;
+  modal.classList.remove('hidden');
+
+  document.getElementById('anki-model-later-btn').addEventListener('click', () => {
+    modal.classList.add('hidden');
+  });
+
+  document.getElementById('anki-model-create-btn').addEventListener('click', async () => {
+    const createBtn = document.getElementById('anki-model-create-btn');
+    const errBox    = document.getElementById('anki-model-modal-error');
+    createBtn.disabled = true;
+    createBtn.textContent = '⏳ Création…';
+    errBox.classList.add('hidden');
+    try {
+      await createAnkiModel();
+      modal.classList.add('hidden');
+      // Newly created model has up-to-date templates — no need to check
+    } catch (err) {
+      errBox.textContent = `Erreur : ${err.message}`;
+      errBox.classList.remove('hidden');
+      createBtn.disabled = false;
+      createBtn.textContent = 'Créer le type de note';
+    }
+  });
+}
+
+// ── Anki templates check (at login, only if model exists) ────
+async function checkAnkiTemplates(noteType) {
+  try {
+    const upToDate = await ankiTemplatesUpToDate(noteType);
+    if (upToDate) return;
+  } catch {
+    return;
+  }
+
+  const modal = document.getElementById('anki-templates-modal');
+  document.getElementById('anki-templates-model-name').textContent = noteType;
+  modal.classList.remove('hidden');
+
+  document.getElementById('anki-templates-later-btn').addEventListener('click', () => {
+    modal.classList.add('hidden');
+  });
+
+  document.getElementById('anki-templates-update-btn').addEventListener('click', async () => {
+    const updateBtn = document.getElementById('anki-templates-update-btn');
+    const errBox    = document.getElementById('anki-templates-modal-error');
+    updateBtn.disabled = true;
+    updateBtn.textContent = '⏳ Mise à jour…';
+    errBox.classList.add('hidden');
+    try {
+      await updateAnkiTemplates();
+      modal.classList.add('hidden');
+    } catch (err) {
+      errBox.textContent = `Erreur : ${err.message}`;
+      errBox.classList.remove('hidden');
+      updateBtn.disabled = false;
+      updateBtn.textContent = 'Mettre à jour';
+    }
+  });
+}
+
 checkAuth();
+initConfigPage();
 
 const sentenceInput   = document.getElementById('sentence');
 const analyzeBtn      = document.getElementById('analyze-btn');
@@ -175,6 +259,12 @@ function showTokenDisplay(tokens) {
   sentenceDisplay.innerHTML = '';
 
   tokens.forEach(token => {
+    // Render newline tokens as actual line breaks
+    if (token.surface === '\n' || token.surface === '\r\n') {
+      sentenceDisplay.appendChild(document.createElement('br'));
+      return;
+    }
+
     const span = document.createElement('span');
     span.className = 'token' + (token.partOfSpeech === '記号' ? ' token--punct' : '');
     span.textContent = token.surface;
@@ -282,6 +372,7 @@ function renderResult(card) {
     setValue:  v  => { lastGeneratedCard.translation = v; },
     inputClass: 'result-translation-input',
     displayClass: 'result-translation',
+    multiline: true,
   }));
 
   // Grammar section
@@ -302,7 +393,7 @@ function renderResult(card) {
 }
 
 // ── Generic single-field inline edit row ─────────────────────
-function buildInlineEditRow({ label, getValue, setValue, inputClass = 'result-edit-input', displayClass = '' }) {
+function buildInlineEditRow({ label, getValue, setValue, inputClass = 'result-edit-input', displayClass = '', multiline = false }) {
   const row = createEl('div', { class: 'result-inline-row' });
   row.appendChild(createEl('span', { class: 'result-label' }, label));
 
@@ -312,8 +403,10 @@ function buildInlineEditRow({ label, getValue, setValue, inputClass = 'result-ed
   const editBtn = createEl('button', { class: 'btn-inline-edit', title: 'Modifier' }, '✏️');
 
   const activate = () => {
-    const input     = createEl('input', { type: 'text', class: inputClass });
-    input.value     = getValue();
+    const input = multiline
+      ? createEl('textarea', { class: inputClass, rows: '3' })
+      : createEl('input', { type: 'text', class: inputClass });
+    input.value = getValue();
     const confirmBtn = createEl('button', { class: 'btn-inline-confirm' }, '✓');
     const cancelBtn  = createEl('button', { class: 'btn-inline-cancel', title: 'Annuler' }, '✕');
 
@@ -334,7 +427,7 @@ function buildInlineEditRow({ label, getValue, setValue, inputClass = 'result-ed
     confirmBtn.addEventListener('click', confirm);
     cancelBtn.addEventListener('click', cancel);
     input.addEventListener('keydown', e => {
-      if (e.key === 'Enter')  confirm();
+      if (!multiline && e.key === 'Enter') confirm();
       if (e.key === 'Escape') cancel();
     });
 
@@ -342,7 +435,7 @@ function buildInlineEditRow({ label, getValue, setValue, inputClass = 'result-ed
     editBtn.replaceWith(cancelBtn);
     row.insertBefore(confirmBtn, cancelBtn);
     input.focus();
-    input.select();
+    if (!multiline) input.select();
   };
 
   editBtn.addEventListener('click', activate);

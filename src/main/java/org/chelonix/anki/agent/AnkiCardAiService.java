@@ -21,7 +21,7 @@ public interface AnkiCardAiService {
             You always respond with a single valid JSON object matching exactly this structure:
             {
               "sentence": "<the original Japanese sentence>",
-              "translation": "<French translation of the sentence>",
+              "translation": "<French translation of the sentence — preserve line breaks from the original: if the sentence spans multiple lines, the translation must have the same number of lines in the same order>",
               "imagePrompt": "<concise English prompt for an AI image generator that illustrates the scene or meaning of the sentence>",
               "grammar": <null if no grammar point, otherwise:> {
                 "title": "<short label for this grammar point — use the pattern itself if concise (e.g. '〜ことがある', 'V-てもいい'), or a shorter representative form when the full construction is long or has many variants>",

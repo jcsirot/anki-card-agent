@@ -115,6 +115,7 @@ input[type="text"]::placeholder {
   font-size: 1.2rem;
   line-height: 2.4;
   word-break: break-all;
+  white-space: pre-wrap;
 }
 
 /* ── Inline token spans ─────────────────────────────────────── */
@@ -311,12 +312,14 @@ input[type="text"]::placeholder {
   font-weight: 700;
   margin-bottom: 6px;
   color: #0f3460;
+  white-space: pre-wrap;
 }
 
 .result-translation {
   flex: 1;
   font-style: italic;
   color: #555;
+  white-space: pre-wrap;
 }
 
 .result-section {
@@ -635,3 +638,180 @@ input[type="text"]:disabled {
 .auth-card h1 { font-size: 1.8rem; font-weight: 800; color: #0f3460; }
 .auth-card p  { color: #666; font-size: 0.95rem; }
 .btn-sm { font-size: 0.8rem; padding: 4px 12px; }
+
+/* Provider login buttons */
+.login-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.login-provider-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  background: #fff;
+  color: #3c4043;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s, box-shadow 0.15s;
+  cursor: pointer;
+}
+
+.login-provider-btn:hover {
+  background: #f8f9fa;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+}
+
+.provider-logo {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* ── Auth bar icon button (config) ───────────────────────────── */
+.auth-bar-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.auth-bar-icon-btn:hover { background: rgba(255,255,255,0.15); }
+.auth-bar-icon-btn--active { background: rgba(255,255,255,0.25); border-color: rgba(255,255,255,0.7); }
+
+/* ── Config page layout ──────────────────────────────────────── */
+#config-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 60vh;
+}
+.config-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e0e0e0;
+  margin-bottom: 1.5rem;
+}
+.config-header h1 { margin: 0; }
+.config-close-btn {
+  background: transparent;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  width: 32px;
+  height: 32px;
+  font-size: 1rem;
+  cursor: pointer;
+  color: #555;
+  line-height: 1;
+}
+.config-close-btn:hover { background: #f0f0f0; color: #222; }
+.config-main { flex: 1; }
+.config-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e0e0e0;
+  margin-top: 1.5rem;
+}
+
+/* ── Config page fields ──────────────────────────────────────── */
+.config-section { margin-bottom: 2rem; }
+.config-section h2 { font-size: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #666; margin-bottom: 1rem; }
+.form-hint { display: block; margin-top: .3rem; font-size: .82rem; color: #888; }
+
+.form-group { display: flex; flex-direction: column; gap: .3rem; margin-bottom: 1.2rem; }
+.form-group label { font-weight: 500; font-size: .9rem; }
+.form-control {
+  padding: .5rem .75rem;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+.form-control:focus { outline: none; border-color: #4285f4; box-shadow: 0 0 0 2px rgba(66,133,244,.25); }
+
+/* ── Modal ───────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal-overlay.hidden { display: none; }
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  padding: 2rem;
+  max-width: 480px;
+  width: 90%;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+}
+.modal h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+.modal p  { margin: 0 0 1.2rem; line-height: 1.6; color: #444; }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.modal-error {
+  background: #fdecea;
+  color: #c62828;
+  border: 1px solid #f5c6c6;
+  border-radius: 6px;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+/* ── Model setup button (config page) ───────────────────────── */
+.btn-model-setup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid #4285f4;
+  background: #4285f4;
+  color: #fff;
+  transition: background 0.15s, opacity 0.15s;
+}
+.btn-model-setup:hover:not(:disabled) { background: #306bc4; border-color: #306bc4; }
+.btn-model-setup:disabled { cursor: not-allowed; }
+
+/* State: ok (note type exists) */
+.btn-model-setup--ok {
+  background: #e6f4ea;
+  border-color: #34a853;
+  color: #1e7e34;
+  opacity: 1;
+}
+
+/* State: unavailable */
+.btn-model-setup--warn {
+  background: #fff8e1;
+  border-color: #f9a825;
+  color: #7a5a00;
+  opacity: 1;
+}

@@ -96,3 +96,10 @@ Create an OAuth 2.0 client ID in [Google Cloud Console](https://console.cloud.go
 
 ### Anki note type fields
 The expected Anki note type fields are: `Sentence`, `SentenceWithFurigana`, `Translation`, `Image`, `GrammarPoint`, `GrammarDefinition`, `GrammarConstruction`, `Vocabulary`. HTML templates are in `src/main/resources/anki-templates/`.
+
+### Anki template versioning
+Each template file (`front.html`, `back.html`, `style.css`) contains a version comment on its first line:
+- HTML: `<!-- template-version: N -->`
+- CSS: `/* template-version: N */`
+
+**Rule: whenever any of these three files is modified, increment the version number in the changed file(s).** The version is used by `ankiTemplatesUpToDate()` (browser, `anki.js`) which compares SHA-256 hashes of the server files against what is stored in Anki, so that outdated templates trigger an update modal at login.

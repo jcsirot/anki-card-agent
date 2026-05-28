@@ -7,6 +7,8 @@ import org.chelonix.anki.card.PartOfSpeech;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.chelonix.anki.anki.AnkiFields.*;
+
 /**
  * Maps an {@link AnkiCard} to a flat map of Anki note fields,
  * matching the front/back templates.
@@ -22,24 +24,29 @@ public class AnkiNoteMapper {
     public static Map<String, String> toFields(AnkiCard card, String sentenceWithFurigana) {
         Map<String, String> fields = new LinkedHashMap<>();
 
-        fields.put("Sentence",             card.sentence());
-        fields.put("SentenceWithFurigana", sentenceWithFurigana != null ? sentenceWithFurigana : card.sentence());
-        fields.put("Translation",          card.translation());
-        fields.put("Image",       "");  // to be filled with generated image later
+        fields.put(SENTENCE,               card.sentence());
+        fields.put(SENTENCE_WITH_FURIGANA, sentenceWithFurigana != null ? sentenceWithFurigana : card.sentence());
+        fields.put(TRANSLATION,            nlToBr(card.translation()));
+        fields.put(IMAGE,         "");  // to be filled with generated image later
 
         if (card.grammar() != null) {
-            fields.put("GrammarPoint",        card.grammar().title());
-            fields.put("GrammarDefinition",   card.grammar().definition());
-            fields.put("GrammarConstruction", card.grammar().construction());
+            fields.put(GRAMMAR_POINT,        card.grammar().title());
+            fields.put(GRAMMAR_DEFINITION,   card.grammar().definition());
+            fields.put(GRAMMAR_CONSTRUCTION, card.grammar().construction());
         } else {
-            fields.put("GrammarPoint",        "");
-            fields.put("GrammarDefinition",   "");
-            fields.put("GrammarConstruction", "");
+            fields.put(GRAMMAR_POINT,        "");
+            fields.put(GRAMMAR_DEFINITION,   "");
+            fields.put(GRAMMAR_CONSTRUCTION, "");
         }
 
-        fields.put("Vocabulary", renderVocabularyHtml(card));
+        fields.put(VOCABULARY, renderVocabularyHtml(card));
 
         return fields;
+    }
+
+    private static String nlToBr(String text) {
+        if (text == null) return "";
+        return text.replace("\r\n", "<br>").replace("\n", "<br>");
     }
 
     private static String renderVocabularyHtml(AnkiCard card) {

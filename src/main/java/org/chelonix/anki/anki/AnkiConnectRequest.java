@@ -3,8 +3,8 @@ package org.chelonix.anki.anki;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * Generic AnkiConnect request envelope.
- * See https://foosoft.net/projects/anki-connect/
+ * Generic AnkiConnect Plus request envelope.
+ * See https://github.com/Soki-Team/Anki-Connect-Plus/blob/main/SUPPORTED_ACTIONS.md#model-actions
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AnkiConnectRequest<P>(

@@ -21,7 +21,8 @@ export async function initAnki() {
 
 /**
  * Send an AnkiCard to Anki via AnkiConnect.
- * 1. Asks the server to build the AnkiConnect payload (field mapping, HTML rendering).
+ * 1. Asks the server to build the AnkiConnect payload (field mapping, HTML rendering,
+ *    and deck name resolution from the user's saved config).
  * 2. POSTs the payload directly to AnkiConnect from the browser.
  *
  * @param {object} card  – the AnkiCard object (as returned by /api/cards)
@@ -29,7 +30,7 @@ export async function initAnki() {
  * @throws {Error} with a human-readable message on failure
  */
 export async function sendToAnki(card) {
-  // Step 1: server builds the AnkiConnect-ready payload
+  // Step 1: server builds the AnkiConnect-ready payload (deck name resolved server-side)
   const payloadRes = await fetch('/api/anki/note-payload', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -72,4 +73,157 @@ export async function sendToAnki(card) {
   }
 
   return ankiData.result; // note ID (number)
+}
+
+/**
+ * Check whether the configured note type already exists in Anki.
+ * Calls AnkiConnect modelNames and compares with the model name from server config.
+ *
+ * @param {string} modelName  – the expected note type name (from /api/anki/config)
+ * @returns {Promise<boolean>} true if the model exists
+ * @throws {Error} if AnkiConnect is unreachable
+ */
+export async function checkModelExists(modelName) {
+  const res = await fetch(_ankiConnectUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'modelNames', version: 6 }),
+  });
+  if (!res.ok) throw new Error(`AnkiConnect a répondu HTTP ${res.status}`);
+  const data = await res.json();
+  return Array.isArray(data.result) && data.result.includes(modelName);
+}
+
+/**
+ * Create the Anki note type by asking the server for the createModel payload,
+ * then sending it directly to AnkiConnect from the browser.
+ *
+ * @throws {Error} with a human-readable message on failure
+ */
+export async function createAnkiModel() {
+  const payloadRes = await fetch('/api/anki/model-payload');
+  if (!payloadRes.ok) {
+    throw new Error(`Erreur serveur (HTTP ${payloadRes.status})`);
+  }
+  const payload = await payloadRes.json();
+
+  let ankiRes;
+  try {
+    ankiRes = await fetch(_ankiConnectUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error(
+      `Impossible de joindre AnkiConnect (${_ankiConnectUrl}). ` +
+      `Vérifiez qu'Anki est ouvert avec l'extension AnkiConnect.`
+    );
+  }
+
+  const ankiData = await ankiRes.json();
+  if (ankiData.error) throw new Error(`AnkiConnect : ${ankiData.error}`);
+}
+
+/**
+ * Compute SHA-256 of a UTF-8 string and return the hex digest.
+ * Uses the Web Crypto API (SubtleCrypto), available in all modern browsers.
+ *
+ * @param {string} str
+ * @returns {Promise<string>} lowercase hex digest
+ */
+async function sha256hex(str) {
+  const buf    = new TextEncoder().encode(str);
+  const digest = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(digest))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Fetch the current template content from Anki for a given model.
+ * Returns `null` if the model is not found or Anki is unreachable.
+ *
+ * @param {string} modelName
+ * @returns {Promise<{front: string, back: string, css: string}|null>}
+ */
+export async function getAnkiModelTemplates(modelName) {
+  let res;
+  try {
+    res = await fetch(_ankiConnectUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'findModelsByName', version: 6, params: { modelNames: [modelName] } }),
+    });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data.result || data.result.length === 0) return null;
+  const model = data.result[0];
+  const tmpl  = model.tmpls?.[0];
+  if (!tmpl) return null;
+  return { front: tmpl.qfmt ?? '', back: tmpl.afmt ?? '', css: model.css ?? '' };
+}
+
+/**
+ * Compare server-side template hashes with what is currently stored in Anki.
+ * Returns `true` if all three (front, back, css) match; `false` if any differ.
+ * Throws if AnkiConnect is unreachable.
+ *
+ * @param {string} modelName
+ * @returns {Promise<boolean>}
+ */
+export async function ankiTemplatesUpToDate(modelName) {
+  const [serverHashes, ankiTemplates] = await Promise.all([
+    fetch('/api/anki/template-hashes').then(r => r.ok ? r.json() : Promise.reject(new Error('server error'))),
+    getAnkiModelTemplates(modelName),
+  ]);
+  if (!ankiTemplates) throw new Error('Anki non disponible ou type de note introuvable');
+  const [frontHash, backHash, cssHash] = await Promise.all([
+    sha256hex(ankiTemplates.front.trim()),
+    sha256hex(ankiTemplates.back.trim()),
+    sha256hex(ankiTemplates.css.trim()),
+  ]);
+  return frontHash === serverHashes.front
+      && backHash  === serverHashes.back
+      && cssHash   === serverHashes.css;
+}
+
+/**
+ * Update the Anki note type templates and CSS to the server-side versions.
+ * Fetches the update payloads from the server and sends them to AnkiConnect.
+ *
+ * @throws {Error} on server or AnkiConnect failure
+ */
+export async function updateAnkiTemplates() {
+  const payloadsRes = await fetch('/api/anki/template-update-payloads');
+  if (!payloadsRes.ok) throw new Error(`Erreur serveur (HTTP ${payloadsRes.status})`);
+  const { updateTemplates, updateStyling } = await payloadsRes.json();
+
+  for (const payload of [updateTemplates, updateStyling]) {
+    let ankiRes;
+    try {
+      ankiRes = await fetch(_ankiConnectUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      throw new Error(`Impossible de joindre AnkiConnect (${_ankiConnectUrl}).`);
+    }
+    const data = await ankiRes.json();
+    if (data.error) throw new Error(`AnkiConnect : ${data.error}`);
+  }
+
+  // Verify via modelTemplates (different code path than findModelsByName)
+  const modelName = updateTemplates.params.model.name;
+  const verifyRes = await fetch(_ankiConnectUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'modelTemplates', version: 6, params: { modelName } }),
+  });
+  const verifyData = await verifyRes.json();
+  console.debug('[anki] modelTemplates after update:', verifyData.result?.['Card 1']?.Front?.slice(0, 120));
 }
