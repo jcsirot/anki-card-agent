@@ -1,0 +1,15 @@
+target/
+!target/quarkus-app/
+.quarkus/
+.git/
+.github/
+.idea/
+.firebase/
+scripts/
+*.md
+*.iml
+.env
+*.env
+firestore-debug.log
+ui-debug.log
+firebase-debug.log

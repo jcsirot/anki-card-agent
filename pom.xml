@@ -99,6 +99,13 @@
       <artifactId>quarkus-oidc</artifactId>
     </dependency>
 
+    <!-- Firestore (user config backend for prod profile) -->
+    <dependency>
+      <groupId>com.google.cloud</groupId>
+      <artifactId>google-cloud-firestore</artifactId>
+      <version>3.42.0</version>
+    </dependency>
+
     <!-- Tests -->
     <dependency>
       <groupId>io.quarkus</groupId>

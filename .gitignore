@@ -14,3 +14,8 @@ target/
 
 # OS
 .DS_Store
+
+# Firebase emulator data
+.firebase/
+firestore-debug.log
+ui-debug.log

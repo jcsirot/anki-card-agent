@@ -1,6 +1,7 @@
 package org.chelonix.anki.resource;
 
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -57,7 +58,7 @@ public class NotePayloadResource {
     FuriganaService furiganaService;
 
     @Inject
-    UserConfigStore userConfigStore;
+    Instance<UserConfigStore> userConfigStore;
 
     @Inject
     SecurityIdentity identity;
@@ -82,7 +83,7 @@ public class NotePayloadResource {
     )
     public AnkiConnectRequest<AddNoteParams> buildNotePayload(AnkiCard card) {
         String userId       = FileUserConfigStore.userIdFromEmail(identity.getPrincipal().getName());
-        String userDeckName = userConfigStore.load(userId).deckName();
+        String userDeckName = userConfigStore.get().load(userId).deckName();
         String effectiveDeck = (userDeckName != null && !userDeckName.isBlank()) ? userDeckName : defaultDeckName;
         String sentenceWithFurigana = furiganaService.annotate(card.sentence());
         var fields = AnkiNoteMapper.toFields(card, sentenceWithFurigana);

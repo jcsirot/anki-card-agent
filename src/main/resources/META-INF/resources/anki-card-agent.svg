@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0f9ff" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+    
+    <linearGradient id="card-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f8fafc" />
+    </linearGradient>
+    
+    <linearGradient id="sun-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444" />
+      <stop offset="100%" stop-color="#dc2626" />
+    </linearGradient>
+
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-opacity="0.15" />
+    </filter>
+    
+    <filter id="shadow-sm" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.1" />
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg-grad)" />
+
+  <g filter="url(#shadow)">
+    <rect x="120" y="120" width="272" height="310" rx="24" fill="#3b82f6" transform="rotate(-8 256 256)" />
+    <rect x="120" y="120" width="272" height="310" rx="24" fill="url(#card-grad)" />
+  </g>
+
+  <circle cx="256" cy="240" r="72" fill="url(#sun-grad)" filter="url(#shadow-sm)" />
+
+  <g fill="#1e293b">
+    <path d="M166 205 Q256 185 346 205 L346 220 Q256 200 166 220 Z" />
+    <rect x="206" y="215" width="16" height="95" rx="3" />
+    <rect x="290" y="215" width="16" height="95" rx="3" />
+    <rect x="190" y="238" width="132" height="14" rx="3" />
+    <rect x="248" y="220" width="16" height="32" />
+  </g>
+
+  <g stroke="#94a3b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 170 380 L 210 380 L 235 355 L 277 355 L 302 380 L 342 380" />
+    <circle cx="170" cy="380" r="4" fill="#94a3b8" stroke="none" />
+    <circle cx="342" cy="380" r="4" fill="#94a3b8" stroke="none" />
+    <circle cx="256" cy="355" r="8" fill="#3b82f6" stroke="#ffffff" stroke-width="3" />
+  </g>
+
+  <g filter="url(#shadow-sm)">
+    <path d="M 390 60 Q 390 110 440 110 Q 390 110 390 160 Q 390 110 340 110 Q 390 110 390 60 Z" fill="#fbbf24" />
+    <path d="M 450 150 Q 450 175 475 175 Q 450 175 450 200 Q 450 175 425 175 Q 450 175 450 150 Z" fill="#f59e0b" />
+    <path d="M 330 160 Q 330 175 345 175 Q 330 175 330 190 Q 330 175 315 175 Q 330 175 330 160 Z" fill="#fcd34d" />
+  </g>
+</svg>

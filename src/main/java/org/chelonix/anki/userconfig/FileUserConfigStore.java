@@ -1,6 +1,7 @@
 package org.chelonix.anki.userconfig;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.arc.lookup.LookupIfProperty;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -19,6 +20,7 @@ import java.util.UUID;
  * <p>The file is named after a UUID v3 derived from the user's email address,
  * which is deterministic and avoids leaking the raw email in the file system.
  */
+@LookupIfProperty(name = "anki.user-config.backend", stringValue = "file")
 @ApplicationScoped
 public class FileUserConfigStore implements UserConfigStore {
 

@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# Deploy anki-card-agent to Google Cloud Run.
+#
+# Prerequisites:
+#   - gcloud CLI authenticated: gcloud auth login
+#   - Docker running locally
+#   - Required env vars set (see .env.example)
+#
+# Usage:
+#   source .env && bash deploy/deploy.sh
+
+set -euo pipefail
+
+# Auto-load .env if present (variables are exported for child processes)
+if [[ -f .env ]]; then
+  set -a; source .env; set +a
+fi
+
+# ── Config ────────────────────────────────────────────────────────────────────
+PROJECT="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT}"
+REGION="${GOOGLE_CLOUD_REGION:-europe-west1}"
+SERVICE="anki-card-agent"
+SA_NAME="${SERVICE}-sa"
+SA_EMAIL="${SA_NAME}@${PROJECT}.iam.gserviceaccount.com"
+REPO="${SERVICE}"
+IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}/${SERVICE}"
+
+# Validate required secrets upfront
+: "${GEMINI_API_KEY:?Set GEMINI_API_KEY}"
+: "${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}"
+: "${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}"
+: "${ANKI_ALLOWED_EMAILS:?Set ANKI_ALLOWED_EMAILS}"
+
+log() { echo "▶ $*"; }
+
+# ── 1. Enable required APIs ───────────────────────────────────────────────────
+log "Enabling GCP APIs..."
+gcloud services enable \
+  run.googleapis.com \
+  artifactregistry.googleapis.com \
+  firestore.googleapis.com \
+  secretmanager.googleapis.com \
+  --project "$PROJECT" --quiet
+
+# ── 2. Create dedicated service account ───────────────────────────────────────
+log "Setting up service account ${SA_EMAIL}..."
+if ! gcloud iam service-accounts describe "$SA_EMAIL" --project "$PROJECT" &>/dev/null; then
+  gcloud iam service-accounts create "$SA_NAME" \
+    --display-name="Anki Card Agent runtime SA" \
+    --project "$PROJECT"
+fi
+
+# Grant Firestore access
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${SA_EMAIL}" \
+  --role="roles/datastore.user" \
+  --condition=None --quiet
+
+# Grant Secret Manager read access
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${SA_EMAIL}" \
+  --role="roles/secretmanager.secretAccessor" \
+  --condition=None --quiet
+
+# ── 3. Initialize Firestore (native mode, if not yet created) ─────────────────
+log "Ensuring Firestore database exists..."
+gcloud firestore databases create \
+  --location="${REGION}" \
+  --project "$PROJECT" \
+  --quiet 2>/dev/null || log "Firestore database already exists — skipping."
+
+# ── 4. Create/update secrets in Secret Manager ────────────────────────────────
+upsert_secret() {
+  local secret_id="$1" value="$2"
+  if gcloud secrets describe "$secret_id" --project "$PROJECT" &>/dev/null; then
+    echo -n "$value" | gcloud secrets versions add "$secret_id" \
+      --data-file=- --project "$PROJECT" --quiet
+    log "  Updated secret ${secret_id}"
+  else
+    echo -n "$value" | gcloud secrets create "$secret_id" \
+      --data-file=- --replication-policy=automatic --project "$PROJECT" --quiet
+    log "  Created secret ${secret_id}"
+  fi
+}
+
+log "Syncing secrets to Secret Manager..."
+upsert_secret "${SERVICE}-gemini-api-key"          "$GEMINI_API_KEY"
+upsert_secret "${SERVICE}-google-client-id"        "$GOOGLE_CLIENT_ID"
+upsert_secret "${SERVICE}-google-client-secret"    "$GOOGLE_CLIENT_SECRET"
+upsert_secret "${SERVICE}-anki-allowed-emails"     "$ANKI_ALLOWED_EMAILS"
+
+# ── 5. Create Artifact Registry repository ────────────────────────────────────
+log "Ensuring Artifact Registry repository exists..."
+gcloud artifacts repositories create "$REPO" \
+  --repository-format=docker \
+  --location="$REGION" \
+  --project "$PROJECT" \
+  --quiet 2>/dev/null || log "Repository already exists — skipping."
+
+gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+# ── 6. Build JAR + Docker image ───────────────────────────────────────────────
+log "Building JAR (prod profile)..."
+mvn package -DskipTests -q -Dquarkus.profile=prod
+
+log "Building Docker image..."
+docker build --platform linux/amd64 -t "${IMAGE}:latest" .
+
+log "Pushing image to Artifact Registry..."
+docker push "${IMAGE}:latest"
+
+# ── 7. Deploy to Cloud Run ────────────────────────────────────────────────────
+log "Deploying to Cloud Run..."
+gcloud run deploy "$SERVICE" \
+  --image "${IMAGE}:latest" \
+  --region "$REGION" \
+  --platform managed \
+  --allow-unauthenticated \
+  --service-account "$SA_EMAIL" \
+  --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT}" \
+  --set-secrets="\
+GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
+GOOGLE_CLIENT_ID=${SERVICE}-google-client-id:latest,\
+GOOGLE_CLIENT_SECRET=${SERVICE}-google-client-secret:latest,\
+ANKI_ALLOWED_EMAILS=${SERVICE}-anki-allowed-emails:latest" \
+  --memory=1Gi \
+  --cpu=1 \
+  --min-instances=0 \
+  --max-instances=5 \
+  --concurrency=10 \
+  --timeout=60 \
+  --project "$PROJECT" \
+  --quiet
+
+# ── 8. Print results ──────────────────────────────────────────────────────────
+URL=$(gcloud run services describe "$SERVICE" \
+  --region "$REGION" --project "$PROJECT" \
+  --format="value(status.url)")
+
+echo ""
+echo "════════════════════════════════════════════════════════"
+echo "  ✅  Deployed: ${URL}"
+echo "════════════════════════════════════════════════════════"
+echo ""
+echo "  ⚠️  Add this URI to Google OAuth 2.0 authorized redirect URIs:"
+echo "      ${URL}/"
+echo ""
+echo "  Google Console: https://console.cloud.google.com/apis/credentials"
+echo "════════════════════════════════════════════════════════"

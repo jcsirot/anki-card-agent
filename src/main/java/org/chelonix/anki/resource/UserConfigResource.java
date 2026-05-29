@@ -1,6 +1,7 @@
 package org.chelonix.anki.resource;
 
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -23,7 +24,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 public class UserConfigResource {
 
     @Inject
-    UserConfigStore store;
+    Instance<UserConfigStore> store;
 
     @Inject
     SecurityIdentity identity;
@@ -31,13 +32,13 @@ public class UserConfigResource {
     @GET
     @Operation(summary = "Get current user configuration")
     public UserConfig getConfig() {
-        return store.load(userId());
+        return store.get().load(userId());
     }
 
     @PUT
     @Operation(summary = "Save current user configuration")
     public UserConfig saveConfig(UserConfig config) {
-        store.save(userId(), config);
+        store.get().save(userId(), config);
         return config;
     }
 
