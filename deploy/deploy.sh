@@ -107,19 +107,27 @@ gcloud artifacts repositories create "$REPO" \
 gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
 # ── 6. Build JAR + Docker image ───────────────────────────────────────────────
-log "Building JAR (prod profile)..."
-mvn package -DskipTests -q -Dquarkus.profile=prod
+GIT_SHA=$(git rev-parse --short HEAD)
+GIT_DIRTY=$(git status --porcelain | wc -l | tr -d ' ')
+[[ "$GIT_DIRTY" -gt 0 ]] && GIT_TAG="${GIT_SHA}-dirty" || GIT_TAG="$GIT_SHA"
 
-log "Building Docker image..."
-docker build --platform linux/amd64 -t "${IMAGE}:latest" .
+log "Building JAR (prod profile, commit ${GIT_TAG})..."
+./mvnw package -DskipTests -q -Dquarkus.profile=prod
+
+log "Building Docker image (tag: ${GIT_TAG})..."
+docker build --platform linux/amd64 \
+  -t "${IMAGE}:${GIT_TAG}" \
+  -t "${IMAGE}:latest" \
+  .
 
 log "Pushing image to Artifact Registry..."
+docker push "${IMAGE}:${GIT_TAG}"
 docker push "${IMAGE}:latest"
 
 # ── 7. Deploy to Cloud Run ────────────────────────────────────────────────────
 log "Deploying to Cloud Run..."
 gcloud run deploy "$SERVICE" \
-  --image "${IMAGE}:latest" \
+  --image "${IMAGE}:${GIT_TAG}" \
   --region "$REGION" \
   --platform managed \
   --allow-unauthenticated \
