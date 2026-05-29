@@ -3,9 +3,13 @@
 ## Build & Run
 
 ```bash
-# Development (hot reload, Quarkus Dev Mode)
-export GEMINI_API_KEY=your_key_here
+# Development — file storage (default)
+source .env
 mvn quarkus:dev
+
+# Development — Firestore emulator
+firebase emulators:start --only firestore --project anki-card-agent-local  # terminal 1
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8181 mvn quarkus:dev -Dquarkus.profile=local-firestore
 
 # Production build
 mvn package
@@ -34,6 +38,17 @@ mvn test -Dtest=CardResourceTest#testGenerateEndpointIsReachable
 `AnkiConnectClientTest` auto-skips when Anki is not running on `localhost:8765`.
 Tests use `@QuarkusTest` + RestAssured. `GEMINI_API_KEY` must be set for `CardResourceTest` (it makes a real AI call).
 
+## Deploy
+
+```bash
+source .env && bash deploy/deploy.sh          # full Cloud Run deploy
+bash deploy/setup-domain.sh                   # map anki.chelonix.org (run once)
+bash deploy/check-domain.sh                   # check DNS + SSL status
+```
+
+`deploy/deploy.sh` builds the JAR locally (`mvn package -Dquarkus.profile=prod`), then
+packages it into a `linux/amd64` Docker image and deploys to Cloud Run with Secret Manager secrets.
+
 ## Architecture
 
 Three-step flow, partially server-side and partially browser-side:
@@ -52,10 +67,11 @@ All packages live under `org.chelonix.anki`:
 |---|---|
 | `agent` | `AnkiCardAiService` — LangChain4j AI service interface with embedded prompts |
 | `card` | Domain records: `AnkiCard`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource` |
-| `anki` | AnkiConnect data types (`AnkiNote`, `AnkiConnectRequest`, …) + `AnkiNoteMapper` |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `UserConfigResource` |
+| `anki` | AnkiConnect data types (`AnkiNote`, `AnkiConnectRequest`, …) + `AnkiNoteMapper` + `AnkiFields` constants |
 | `analysis` | `MorphologicalAnalyzer` (Kuromoji wrapper) + `Token` record |
 | `furigana` | `FuriganaAnnotator` interface, `KuromojiAnnotator`, `FuriganaService` |
+| `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
 
 ## Key Conventions
 
@@ -71,6 +87,20 @@ All packages live under `org.chelonix.anki`:
 
 No other wiring is needed.
 
+### UserConfigStore backend selection
+Two implementations exist: `FileUserConfigStore` (local) and `FirestoreUserConfigStore` (prod).
+Both are annotated `@LookupIfProperty(name="anki.user-config.backend", stringValue="<id>")`.
+`FirestoreUserConfigStore` is additionally `@IfBuildProfile("prod")` to avoid CDI ambiguity in non-prod builds.
+Injection sites use `@Inject Instance<UserConfigStore>` and call `.get()` at runtime.
+
+### Quarkus profiles
+| Profile | Storage | OIDC | Usage |
+|---|---|---|---|
+| `default` / `dev` | file | enabled | `mvn quarkus:dev` |
+| `local-firestore` | Firestore emulator | enabled | dev with `FIRESTORE_EMULATOR_HOST` |
+| `prod` | Cloud Firestore | enabled | Cloud Run |
+| `test` | file | disabled | `mvn test` |
+
 ### Vocabulary HTML is pre-rendered server-side
 `AnkiNoteMapper.toFields()` renders vocabulary as an HTML string in the `Vocabulary` field because Anki card templates do not support loops. CSS classes (`type-verb-tr`, `type-noun`, etc.) match the styles in `src/main/resources/anki-templates/style.css`.
 
@@ -78,24 +108,26 @@ No other wiring is needed.
 `AnkiCard`, `GrammarSection`, `VocabularyItem`, and `Token` are all immutable Java records. `AnkiNoteMapper` is a pure static utility with a private constructor.
 
 ### Frontend
-Vanilla JS in `src/main/resources/META-INF/resources/` — no build step, served directly by Quarkus. `app.js` handles UI logic; `anki.js` is a dedicated module for the AnkiConnect call.
+Vanilla JS in `src/main/resources/META-INF/resources/` — no build step, served directly by Quarkus. `app.js` handles UI logic; `anki.js` is a dedicated module for the AnkiConnect call; `config-page.js` handles the config page.
 
 ### Configuration
-Copy `.env.example` to `.env` and set `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. All tuneable properties are in `src/main/resources/application.properties` (`anki.connect-url`, `anki.deck-name`, `anki.note-type`, `anki.furigana.provider`, Gemini model id, `anki.allowed-emails`).
+Copy `.env.example` to `.env` and set `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ANKI_ALLOWED_EMAILS`. For deployment also set `GOOGLE_CLOUD_PROJECT` and optionally `GOOGLE_CLOUD_REGION`.
 
 ### Google OAuth setup
-Create an OAuth 2.0 client ID in [Google Cloud Console](https://console.cloud.google.com/) (Web application type). Add the authorized redirect URI: `http://localhost:8080/` (adjust for production). Add allowed users to `anki.allowed-emails` in `application.properties` (comma-separated).
+Create an OAuth 2.0 client ID in [Google Cloud Console](https://console.cloud.google.com/) (Web application type). Authorized redirect URIs:
+- Local: `http://localhost:8080/`
+- Production: `https://anki.chelonix.org/`
 
 ### Authentication architecture
 - `quarkus-oidc` with `application-type=web-app` handles the Google OIDC redirect flow and manages sessions via cookies
+- `session-age-extension=12H` keeps sessions alive beyond the 1-hour Google token lifetime without requesting a refresh token (avoids `invalid_rapt` on Google Workspace accounts)
 - `EmailAllowlistAugmentor` (`security` package) grants the `"user"` role only if the authenticated email is in `anki.allowed-emails`
 - All `/api/*` endpoints require `"user"` role via both `@RolesAllowed("user")` on resources AND an HTTP permission policy in `application.properties`
-- `GET /api/auth/me` returns `{email}` for the authenticated user; the frontend calls it with `{redirect:'manual'}` on load to detect auth state (`opaqueredirect` = not authenticated, `403` = not in allowlist, `200` = authorized)
-- `GET /logout` triggers Quarkus OIDC session logout then redirects to `/`
+- `GET /api/auth/me` returns `{email}` for the authenticated user; the frontend calls it with `{redirect:'manual'}` on load to detect auth state
 - In `%test` profile OIDC is disabled; tests use `@TestSecurity(user="...", roles={"user"})` instead
 
 ### Anki note type fields
-The expected Anki note type fields are: `Sentence`, `SentenceWithFurigana`, `Translation`, `Image`, `GrammarPoint`, `GrammarDefinition`, `GrammarConstruction`, `Vocabulary`. HTML templates are in `src/main/resources/anki-templates/`.
+The expected Anki note type fields are: `Sentence`, `SentenceWithFurigana`, `Translation`, `Image`, `GrammarPoint`, `GrammarDefinition`, `GrammarConstruction`, `Vocabulary`. Constants defined in `AnkiFields`. HTML templates are in `src/main/resources/anki-templates/`.
 
 ### Anki template versioning
 Each template file (`front.html`, `back.html`, `style.css`) contains a version comment on its first line:

@@ -1,6 +1,8 @@
 # Anki Card Agent
 
-AI-powered web application for generating Anki flashcards to learn Japanese, backed by Google Gemini.
+Generate Anki sentence cards for Japanese learning: paste a sentence, get a ready-to-import card with furigana, translation, grammar points and vocabulary.
+
+Backed by Google Gemini AI — deployed on Google Cloud Run at [anki.chelonix.org](https://anki.chelonix.org).
 
 ## Table of Contents
 
@@ -13,10 +15,12 @@ AI-powered web application for generating Anki flashcards to learn Japanese, bac
 - [Configuration](#configuration)
   - [AnkiConnect CORS](#ankiconnect-cors)
 - [Build & Run](#build--run)
-  - [Development mode](#development-mode-hot-reload)
+  - [Development mode (file storage)](#development-mode-hot-reload)
+  - [Development mode (Firestore emulator)](#development-mode-with-firestore-emulator)
   - [Production build](#production-build)
   - [Native build](#native-build-graalvm)
 - [Tests](#tests)
+- [Deploy to Cloud Run](#deploy-to-cloud-run)
 - [User Flow](#user-flow)
 - [Extensibility](#extensibility)
 
@@ -29,6 +33,8 @@ AI-powered web application for generating Anki flashcards to learn Japanese, bac
 - **Automatic furigana** on the Anki card back (native `漢字[かんじ]` format)
 - **Inline editing** of all fields before sending (translation, grammar, vocabulary)
 - **Direct send to Anki** from the browser via AnkiConnect
+- **Google authentication** — only allowlisted email addresses can access the app
+- **User config** persisted per user (deck name) — file-based locally, Firestore in production
 - **Progressive web UI** served by Quarkus
 
 ---
@@ -46,15 +52,18 @@ flowchart TD
         AR["AnalysisResource\nPOST /api/analyze"]
         CR["CardResource\nPOST /api/cards"]
         NPR["NotePayloadResource\nPOST /api/anki/note-payload\nGET /api/anki/config"]
+        UCR["UserConfigResource\nGET/PUT /api/user/config"]
         MA["MorphologicalAnalyzer\n(Kuromoji)"]
         AI["AnkiCardAiService"]
         NM["AnkiNoteMapper"]
         FS["FuriganaService"]
         KA["KuromojiAnnotator"]
+        UCS["UserConfigStore\n(file or Firestore)"]
     end
 
     Gemini["Google Gemini API"]
     AnkiConnect["AnkiConnect\n(port 8765)"]
+    Firestore["Cloud Firestore"]
 
     UI -->|"1. analyze"| AR
     AR --> MA
@@ -65,6 +74,9 @@ flowchart TD
     NPR --> NM
     NPR --> FS
     FS --> KA
+    NPR --> UCS
+    UCR --> UCS
+    UCS -.->|prod profile| Firestore
     AnkiJS -->|"4. addNote (direct)"| AnkiConnect
 ```
 
@@ -76,10 +88,11 @@ All packages are under `org.chelonix.anki`.
 |---|---|
 | `agent` | `AnkiCardAiService` interface — system & user prompts |
 | `card` | Domain model: `AnkiCard`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource` |
-| `anki` | AnkiConnect client + `AnkiCard → Anki fields` mapping |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `UserConfigResource` |
+| `anki` | AnkiConnect client + `AnkiCard → Anki fields` mapping + `AnkiFields` constants |
 | `analysis` | Kuromoji morphological analyser + `Token` record |
 | `furigana` | `FuriganaAnnotator` interface, `KuromojiAnnotator` implementation, `FuriganaService` |
+| `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
 
 ### Frontend
 
@@ -91,6 +104,7 @@ Files located in `src/main/resources/META-INF/resources/`.
 | `style.css` | Styles |
 | `app.js` | UI logic — analysis, generation, inline editing, rendering |
 | `anki.js` | Dedicated module for sending notes to AnkiConnect (called from the browser) |
+| `config-page.js` | Config page logic (deck name, template update) |
 
 ### Anki Templates
 
@@ -108,38 +122,48 @@ Fields used: `Sentence`, `SentenceWithFurigana`, `Translation`, `Image`, `Gramma
 | Maven | 3.9+ |
 | Anki Desktop | 2.1+ with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (code: `2055492159`) |
 | Gemini API key | [Google AI Studio](https://aistudio.google.com/app/apikey) |
+| Google OAuth credentials | [Google Cloud Console](https://console.cloud.google.com/) — OAuth 2.0 Client ID (Web application) |
 
 ---
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill in your API key:
+Copy `.env.example` to `.env` and fill in your values:
 
 ```bash
 cp .env.example .env
-# edit .env and replace your_api_key_here
+# edit .env
 ```
 
-All configurable properties in `application.properties`:
+| Variable | Description |
+|---|---|
+| `GEMINI_API_KEY` | Gemini API key |
+| `GOOGLE_CLIENT_ID` | Google OAuth 2.0 client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 client secret |
+| `ANKI_ALLOWED_EMAILS` | Comma-separated list of allowed Google emails |
+| `GOOGLE_CLOUD_PROJECT` | GCP project ID (deployment only) |
+| `GOOGLE_CLOUD_REGION` | GCP region, default `europe-west1` (deployment only) |
+
+Key properties in `application.properties`:
 
 | Property | Default | Description |
 |---|---|---|
-| `quarkus.langchain4j.ai.gemini.api-key` | `${GEMINI_API_KEY}` | Gemini API key (via env variable) |
-| `quarkus.langchain4j.ai.gemini.chat-model.model-id` | `gemini-2.5-flash` | Gemini model |
 | `anki.connect-url` | `http://localhost:8765` | AnkiConnect URL returned to the browser |
-| `anki.deck-name` | `Default` | Target Anki deck |
-| `anki.note-type` | `Japanese Sentence Card` | Anki note type name |
-| `anki.furigana.provider` | `kuromoji` | Furigana provider (`kuromoji` or `ai` — future) |
+| `anki.deck-name` | `Default` | Default Anki deck |
+| `anki.note-type` | `Anki Agent` | Anki note type name |
+| `anki.furigana.provider` | `kuromoji` | Furigana provider |
+| `anki.user-config.backend` | `file` | Storage backend: `file` or `firestore` |
 
 ### AnkiConnect CORS
 
-Because the browser sends notes directly to AnkiConnect, you must allow the server's origin.
+Because the browser sends notes directly to AnkiConnect, you must allow the app's origin.
 In Anki → **Tools → Add-ons → AnkiConnect → Config**, add:
 
 ```json
 "webCorsOriginList": [
     "http://localhost",
-    "http://localhost:8080"
+    "http://localhost:8080",
+    "https://anki.chelonix.org"
 ]
 ```
 
@@ -151,13 +175,36 @@ Restart Anki after saving.
 
 ### Development mode (hot reload)
 
+Uses local file storage for user config (no Firestore needed).
+
 ```bash
-export GEMINI_API_KEY=your_key_here
+source .env
 mvn quarkus:dev
 ```
 
 Application: <http://localhost:8080>  
 Swagger UI: <http://localhost:8080/q/swagger-ui>
+
+### Development mode with Firestore emulator
+
+Tests the Firestore backend locally using the Firebase emulator.
+
+```bash
+# Terminal 1 — start the Firestore emulator
+firebase emulators:start --only firestore --project anki-card-agent-local
+# Emulator UI: http://127.0.0.1:4000/firestore
+
+# Terminal 2 — start the app
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8181 \
+GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... GEMINI_API_KEY=... \
+mvn quarkus:dev -Dquarkus.profile=local-firestore
+```
+
+Or use the helper script as a "Before launch" task in IntelliJ:
+
+```bash
+bash scripts/start-firestore-emulator.sh
+```
 
 ### Production build
 
@@ -185,17 +232,47 @@ mvn test
 
 ---
 
+## Deploy to Cloud Run
+
+### First deploy
+
+```bash
+source .env   # must include GOOGLE_CLOUD_PROJECT, ANKI_ALLOWED_EMAILS, etc.
+bash deploy/deploy.sh
+```
+
+The script:
+1. Enables required GCP APIs (Cloud Run, Firestore, Secret Manager, Artifact Registry)
+2. Creates a dedicated service account with minimal permissions
+3. Stores secrets in Secret Manager (never in env vars)
+4. Initialises the Firestore database if needed
+5. Builds the Docker image (Maven runs locally, Docker only packages)
+6. Pushes to Artifact Registry and deploys to Cloud Run
+7. Prints the service URL
+
+### Custom domain (anki.chelonix.org)
+
+```bash
+bash deploy/setup-domain.sh   # maps the domain, prints the CNAME to add at Gandi
+bash deploy/check-domain.sh   # checks DNS propagation and SSL status
+```
+
+After DNS propagates, add `https://anki.chelonix.org/` to the **Authorized redirect URIs** of your Google OAuth client.
+
+---
+
 ## User Flow
 
 ```
-1. Enter a Japanese sentence
-2. Click "Analyser" → tokens shown with reading on hover
-3. Fill in the grammar point (or check "No grammar point")
-4. Double-click tokens to add them to the vocabulary list
-5. Click "✦ Generate Card" → AI generates the card
-6. Review and edit (translation, grammar, vocabulary) if needed
-7. Click "🗂 Envoyer à Anki" → card is added to Anki
-8. Click "＋ Nouvelle carte" to start over
+1. Sign in with Google
+2. Enter a Japanese sentence
+3. Click "Analyser" → tokens shown with reading on hover
+4. Fill in the grammar point (or check "No grammar point")
+5. Double-click tokens to add them to the vocabulary list
+6. Click "✦ Generate Card" → AI generates the card
+7. Review and edit (translation, grammar, vocabulary) if needed
+8. Click "🗂 Envoyer à Anki" → card is added to Anki
+9. Click "＋ Nouvelle carte" to start over
 ```
 
 ---
@@ -209,4 +286,11 @@ mvn test
 3. Annotate with `@ApplicationScoped`
 4. Set in `application.properties`: `anki.furigana.provider=ai`
 
-No other changes needed — `FuriganaService` automatically selects the implementation by its `providerId()`.
+No other wiring needed — `FuriganaService` selects the implementation by its `providerId()`.
+
+### Adding a user config storage backend
+
+1. Create a class implementing `UserConfigStore` in the `userconfig` package
+2. Annotate with `@ApplicationScoped` and `@LookupIfProperty(name="anki.user-config.backend", stringValue="<id>")`
+3. If active only in specific profiles, also add `@IfBuildProfile("<profile>")`
+4. Set `anki.user-config.backend=<id>` in `application.properties`
