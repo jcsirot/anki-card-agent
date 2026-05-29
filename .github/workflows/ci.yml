@@ -21,4 +21,4 @@ jobs:
           cache: 'maven'
 
       - name: Build and test
-        run: mvn verify --no-transfer-progress
+        run: ./mvnw verify --no-transfer-progress
