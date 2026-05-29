@@ -1,7 +1,7 @@
 package org.chelonix.anki.resource;
 
 import io.quarkus.oidc.OidcSession;
-import jakarta.annotation.security.RolesAllowed;
+import io.quarkus.security.Authenticated;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -22,7 +22,7 @@ public class LogoutResource {
     Instance<OidcSession> oidcSession;
 
     @GET
-    @RolesAllowed("user")
+    @Authenticated
     @Operation(summary = "Logout", description = "Invalidates the current OIDC session and redirects to the home page")
     public Uni<Response> logout() {
         if (oidcSession.isResolvable()) {
