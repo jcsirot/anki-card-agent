@@ -815,3 +815,16 @@ input[type="text"]:disabled {
   color: #7a5a00;
   opacity: 1;
 }
+
+/* ── Build version badge ─────────────────────────────────────────────────── */
+.build-version {
+  position: fixed;
+  bottom: 8px;
+  right: 12px;
+  font-size: 11px;
+  color: #aaa;
+  font-family: monospace;
+  pointer-events: none;
+  user-select: none;
+  z-index: 9999;
+}

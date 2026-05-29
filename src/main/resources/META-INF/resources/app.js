@@ -118,6 +118,16 @@ async function checkAnkiTemplates(noteType) {
 checkAuth();
 initConfigPage();
 
+// ── Build version ─────────────────────────────────────────────
+fetch('/api/build-info')
+  .then(r => r.ok ? r.json() : null)
+  .then(data => {
+    if (data?.commit) {
+      document.getElementById('build-version').textContent = data.commit;
+    }
+  })
+  .catch(() => {});
+
 const sentenceInput   = document.getElementById('sentence');
 const analyzeBtn      = document.getElementById('analyze-btn');
 const resetBtn        = document.getElementById('reset-btn');
