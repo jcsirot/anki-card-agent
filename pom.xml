@@ -89,12 +89,6 @@
       <version>0.9.0</version>
     </dependency>
 
-    <!-- REST client (for AnkiConnect) -->
-    <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-rest-client-jackson</artifactId>
-    </dependency>
-
     <!-- OIDC / Google authentication -->
     <dependency>
       <groupId>io.quarkus</groupId>
