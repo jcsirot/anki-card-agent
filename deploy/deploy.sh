@@ -72,14 +72,21 @@ gcloud firestore databases create \
 # ── 4. Create/update secrets in Secret Manager ────────────────────────────────
 upsert_secret() {
   local secret_id="$1" value="$2"
-  if gcloud secrets describe "$secret_id" --project "$PROJECT" &>/dev/null; then
-    echo -n "$value" | gcloud secrets versions add "$secret_id" \
-      --data-file=- --project "$PROJECT" --quiet
-    log "  Updated secret ${secret_id}"
-  else
+  if ! gcloud secrets describe "$secret_id" --project "$PROJECT" &>/dev/null; then
     echo -n "$value" | gcloud secrets create "$secret_id" \
       --data-file=- --replication-policy=automatic --project "$PROJECT" --quiet
     log "  Created secret ${secret_id}"
+  else
+    local current
+    current=$(gcloud secrets versions access latest \
+      --secret "$secret_id" --project "$PROJECT" 2>/dev/null || echo "")
+    if [[ "$current" == "$value" ]]; then
+      log "  Unchanged secret ${secret_id} — skipping"
+    else
+      echo -n "$value" | gcloud secrets versions add "$secret_id" \
+        --data-file=- --project "$PROJECT" --quiet
+      log "  Updated secret ${secret_id}"
+    fi
   fi
 }
 
