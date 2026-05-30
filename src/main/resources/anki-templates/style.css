@@ -1,4 +1,4 @@
-/* template-version: 1 */
+/* template-version: 3 */
 
 /* ── Base ───────────────────────────────────────────────────── */
 .card {
@@ -77,6 +77,10 @@
   margin-bottom: 6px;
 }
 .grammar-construction {
+  margin-top: 4px;
+}
+/* Plain-text fallback (no jp-grammar wrapper) */
+.grammar-construction:not(:has(.jp-grammar)) {
   display: inline-block;
   background: #e8f0fe;
   color: #1a4db8;
@@ -84,6 +88,104 @@
   font-size: 0.95em;
   padding: 3px 10px;
   border-radius: 4px;
+}
+
+/* ── Grammar Diagram (jp-* component system) ─────────────────── */
+.card {
+  --jp-font: "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --jp-size: 16px;
+  --pill-bg-1: #d9d9d9;
+  --pill-bg-2: #bfbfbf;
+  --pill-radius: 999px;
+  --pill-py: 0.12em;
+  --pill-px: 0.42em;
+  --gap-xs: 0.2em;
+  --gap-sm: 0.35em;
+  --gap-md: 0.6em;
+  --bracket-width: 0.8em;
+  --bracket-stroke: 0.09em;
+  --bracket-arm: 0.55em;
+  --strike-thickness: 0.09em;
+}
+.jp-grammar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-md);
+  font-family: var(--jp-font);
+  font-size: var(--jp-size);
+  color: #111;
+  line-height: 1.15;
+  white-space: nowrap;
+  margin-block: 0.4em;
+  flex-wrap: wrap;
+}
+.jp-inline, .jp-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+.jp-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-sm);
+}
+.jp-stack-compact { gap: 0.18em; }
+.jp-pill {
+  display: inline-block;
+  padding: var(--pill-py) var(--pill-px);
+  border-radius: var(--pill-radius);
+  background: linear-gradient(var(--pill-bg-1), var(--pill-bg-2));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7);
+  font-weight: 700;
+  line-height: 1;
+}
+.jp-op {
+  display: inline-block;
+  margin-inline: var(--gap-xs);
+}
+.jp-bracket-left, .jp-bracket-right {
+  position: relative;
+  display: inline-block;
+  width: var(--bracket-width);
+  min-height: 2.8em;
+  align-self: center;
+  flex: 0 0 auto;
+}
+.jp-bracket-left::before, .jp-bracket-left::after,
+.jp-bracket-right::before, .jp-bracket-right::after {
+  content: "";
+  position: absolute;
+  width: var(--bracket-arm);
+  height: var(--bracket-stroke);
+  background: currentColor;
+  border-radius: 999px;
+}
+.jp-bracket-left::before  { top: 0;    left: 0; }
+.jp-bracket-left::after   { bottom: 0; left: 0; }
+.jp-bracket-right::before { top: 0;    right: 0; }
+.jp-bracket-right::after  { bottom: 0; right: 0; }
+.jp-bracket-left  { border-left:  var(--bracket-stroke) solid currentColor; }
+.jp-bracket-right { border-right: var(--bracket-stroke) solid currentColor; }
+.jp-bracket-xs { min-height: 1.6em; }
+.jp-bracket-sm { min-height: 2.2em; }
+.jp-bracket-md { min-height: 3em; }
+.jp-bracket-lg { min-height: 4em; }
+.jp-strike {
+  position: relative;
+  display: inline-block;
+}
+.jp-strike::after {
+  content: "";
+  position: absolute;
+  left: -0.06em;
+  right: -0.06em;
+  top: 52%;
+  height: var(--strike-thickness);
+  background: currentColor;
+  transform: rotate(-6deg);
+  transform-origin: center;
+  border-radius: 999px;
 }
 
 /* ── Vocabulary ─────────────────────────────────────────────── */

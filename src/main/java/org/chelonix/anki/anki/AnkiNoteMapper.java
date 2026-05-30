@@ -20,6 +20,8 @@ public class AnkiNoteMapper {
     /**
      * Converts an {@link AnkiCard} into a field map ready to send to AnkiConnect.
      * Vocabulary is pre-rendered as HTML since Anki templates don't support loops.
+     * If {@code card.grammar().constructionHtml()} is set it is used for the
+     * {@code GrammarConstruction} field; otherwise the raw text construction is used.
      */
     public static Map<String, String> toFields(AnkiCard card, String sentenceWithFurigana) {
         Map<String, String> fields = new LinkedHashMap<>();
@@ -30,9 +32,12 @@ public class AnkiNoteMapper {
         fields.put(IMAGE,         "");  // to be filled with generated image later
 
         if (card.grammar() != null) {
-            fields.put(GRAMMAR_POINT,        card.grammar().title());
-            fields.put(GRAMMAR_DEFINITION,   card.grammar().definition());
-            fields.put(GRAMMAR_CONSTRUCTION, card.grammar().construction());
+            fields.put(GRAMMAR_POINT,      card.grammar().title());
+            fields.put(GRAMMAR_DEFINITION, card.grammar().definition());
+            String construction = (card.grammar().constructionHtml() != null && !card.grammar().constructionHtml().isBlank())
+                    ? card.grammar().constructionHtml()
+                    : card.grammar().construction();
+            fields.put(GRAMMAR_CONSTRUCTION, construction);
         } else {
             fields.put(GRAMMAR_POINT,        "");
             fields.put(GRAMMAR_DEFINITION,   "");

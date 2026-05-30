@@ -290,9 +290,30 @@ input[type="text"]::placeholder {
   cursor: pointer;
   letter-spacing: 0.02em;
   transition: background 0.2s, opacity 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .btn-generate:hover:not(:disabled) { background: #0f3460; }
-.btn-generate:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-generate:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-spinner {
+  display: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+.btn-generate--loading .btn-spinner { display: block; }
+.btn-generate--loading .btn-label   { opacity: 0.85; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
 
 /* ── Result section ─────────────────────────────────────────── */
 .result-header { margin-bottom: 14px; }
@@ -339,14 +360,117 @@ input[type="text"]::placeholder {
 }
 
 .result-construction {
-  display: inline-block;
   margin-top: 6px;
+}
+
+/* Plain text fallback (no jp-grammar diagram inside) */
+.result-construction:not(:has(.jp-grammar)) {
+  display: inline-block;
   background: #e8f0fe;
   color: #1a4db8;
   font-family: monospace;
   font-size: 0.9rem;
   padding: 3px 10px;
   border-radius: 4px;
+}
+
+/* Loading shimmer while waiting for the diagram — kept for future use */
+/* ── Grammar diagram (jp-* component system) ─────────────────── */
+:root {
+  --jp-font: "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --jp-size: 20px;
+  --pill-bg-1: #d9d9d9;
+  --pill-bg-2: #bfbfbf;
+  --pill-radius: 999px;
+  --pill-py: 0.12em;
+  --pill-px: 0.42em;
+  --gap-xs: 0.2em;
+  --gap-sm: 0.35em;
+  --gap-md: 0.6em;
+  --bracket-width: 0.8em;
+  --bracket-stroke: 0.09em;
+  --bracket-arm: 0.55em;
+  --strike-thickness: 0.09em;
+}
+.jp-grammar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-md);
+  font-family: var(--jp-font);
+  font-size: var(--jp-size);
+  color: #111;
+  line-height: 1.15;
+  white-space: nowrap;
+  margin-block: 0.3em;
+  flex-wrap: wrap;
+}
+.jp-inline, .jp-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+.jp-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-sm);
+}
+.jp-stack-compact { gap: 0.18em; }
+.jp-pill {
+  display: inline-block;
+  padding: var(--pill-py) var(--pill-px);
+  border-radius: var(--pill-radius);
+  background: linear-gradient(var(--pill-bg-1), var(--pill-bg-2));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7);
+  font-weight: 700;
+  line-height: 1;
+}
+.jp-op {
+  display: inline-block;
+  margin-inline: var(--gap-xs);
+}
+.jp-bracket-left, .jp-bracket-right {
+  position: relative;
+  display: inline-block;
+  width: var(--bracket-width);
+  min-height: 2.8em;
+  align-self: center;
+  flex: 0 0 auto;
+}
+.jp-bracket-left::before, .jp-bracket-left::after,
+.jp-bracket-right::before, .jp-bracket-right::after {
+  content: "";
+  position: absolute;
+  width: var(--bracket-arm);
+  height: var(--bracket-stroke);
+  background: currentColor;
+  border-radius: 999px;
+}
+.jp-bracket-left::before  { top: 0;    left: 0; }
+.jp-bracket-left::after   { bottom: 0; left: 0; }
+.jp-bracket-right::before { top: 0;    right: 0; }
+.jp-bracket-right::after  { bottom: 0; right: 0; }
+.jp-bracket-left  { border-left:  var(--bracket-stroke) solid currentColor; }
+.jp-bracket-right { border-right: var(--bracket-stroke) solid currentColor; }
+.jp-bracket-xs { min-height: 1.6em; }
+.jp-bracket-sm { min-height: 2.2em; }
+.jp-bracket-md { min-height: 3em; }
+.jp-bracket-lg { min-height: 4em; }
+.jp-strike {
+  position: relative;
+  display: inline-block;
+}
+.jp-strike::after {
+  content: "";
+  position: absolute;
+  left: -0.06em;
+  right: -0.06em;
+  top: 52%;
+  height: var(--strike-thickness);
+  background: currentColor;
+  transform: rotate(-6deg);
+  transform-origin: center;
+  border-radius: 999px;
 }
 
 .result-vocab { list-style: none; display: flex; flex-direction: column; gap: 6px; }
@@ -430,6 +554,67 @@ input[type="text"]:disabled {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* ── Grammar HTML split editor ───────────────────────────────── */
+.grammar-html-editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.grammar-html-editor__code,
+.grammar-html-editor__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.grammar-html-editor__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #aaa;
+}
+
+.grammar-html-editor__textarea {
+  flex: 1;
+  font-family: ui-monospace, "Cascadia Code", "Fira Mono", monospace;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  padding: 6px 8px;
+  border: 1px solid #a5b4fc;
+  border-radius: 6px;
+  background: #f8f9ff;
+  color: #334155;
+  resize: vertical;
+  min-height: 100px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.grammar-html-editor__textarea:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.grammar-html-editor__preview-content {
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #fafafa;
+  padding: 8px 10px;
+  min-height: 100px;
+  overflow-x: auto;
+}
+
+@media (max-width: 560px) {
+  .grammar-html-editor {
+    grid-template-columns: 1fr;
+  }
 }
 
 .result-vocab-item {

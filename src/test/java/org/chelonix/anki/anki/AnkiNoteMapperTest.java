@@ -201,6 +201,42 @@ class AnkiNoteMapperTest {
         assertEquals(params, req.params());
     }
 
+    // ── toFields: grammar constructionHtml in GrammarSection ─────────────────
+
+    @Test
+    void toFields_usesConstructionHtml_whenPresentInGrammarSection() {
+        String diagramHtml = "<div class=\"jp-grammar\"><span class=\"jp-pill\">V-る</span></div>";
+        AnkiCard card = new AnkiCard(
+                "週末に映画を見ることがある。",
+                "Il m'arrive de regarder des films le week-end.",
+                "prompt",
+                new GrammarSection("〜ことがある", "Exprime une action occasionnelle.", "V-る + ことがある", diagramHtml),
+                List.of()
+        );
+
+        Map<String, String> fields = AnkiNoteMapper.toFields(card, null);
+
+        assertEquals(diagramHtml, fields.get(GRAMMAR_CONSTRUCTION));
+    }
+
+    @Test
+    void toFields_fallsBackToRawConstruction_whenConstructionHtmlIsNull() {
+        Map<String, String> fields = AnkiNoteMapper.toFields(cardWithGrammar(), null);
+
+        assertEquals("V-る + ことがある", fields.get(GRAMMAR_CONSTRUCTION));
+    }
+
+    @Test
+    void toFields_fallsBackToRawConstruction_whenConstructionHtmlIsBlank() {
+        AnkiCard card = new AnkiCard(
+                "文。", "Phrase.", "prompt",
+                new GrammarSection("〜ことがある", "def", "V-る + ことがある", "  "),
+                List.of()
+        );
+
+        assertEquals("V-る + ことがある", AnkiNoteMapper.toFields(card, null).get(GRAMMAR_CONSTRUCTION));
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private static AnkiCard cardWithGrammar() {

@@ -319,7 +319,8 @@ generateBtn.addEventListener('click', async () => {
   const vocabularyWords = [...vocabWords];
 
   generateBtn.disabled = true;
-  generateBtn.textContent = '⏳ Génération…';
+  generateBtn.classList.add('btn-generate--loading');
+  generateBtn.querySelector('.btn-label').textContent = 'Génération…';
   resultSection.classList.add('hidden');
   lastGeneratedCard = null;
 
@@ -339,7 +340,8 @@ generateBtn.addEventListener('click', async () => {
     resultSection.classList.remove('hidden');
   } finally {
     generateBtn.disabled = false;
-    generateBtn.textContent = '✦ Generate Card';
+    generateBtn.classList.remove('btn-generate--loading');
+    generateBtn.querySelector('.btn-label').textContent = '✦ Generate Card';
   }
 });
 
@@ -473,16 +475,36 @@ function buildGrammarSection(grammar) {
 
     const titleInput = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input', placeholder: 'Titre' }), { value: grammar.title });
     const defInput   = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input', placeholder: 'Définition' }), { value: grammar.definition });
-    const constInput = Object.assign(createEl('input', { type: 'text', class: 'result-edit-input', placeholder: 'Construction' }), { value: grammar.construction });
+
+    // Split view: textarea (code) + live preview
+    const splitView  = createEl('div', { class: 'grammar-html-editor' });
+    const codePane   = createEl('div', { class: 'grammar-html-editor__code' });
+    const previewPane = createEl('div', { class: 'grammar-html-editor__preview' });
+    const codeLabel  = createEl('span', { class: 'grammar-html-editor__label' }, 'HTML');
+    const prevLabel  = createEl('span', { class: 'grammar-html-editor__label' }, 'Aperçu');
+    const constInput = Object.assign(
+      createEl('textarea', { class: 'grammar-html-editor__textarea', spellcheck: 'false' }),
+      { value: grammar.constructionHtml ?? grammar.construction ?? '' }
+    );
+    const previewContent = createEl('div', { class: 'grammar-html-editor__preview-content' });
+
+    const updatePreview = () => { previewContent.innerHTML = constInput.value; };
+    constInput.addEventListener('input', updatePreview);
+    updatePreview();
+
+    codePane.append(codeLabel, constInput);
+    previewPane.append(prevLabel, previewContent);
+    splitView.append(codePane, previewPane);
+
     const btnRow     = createEl('div', { class: 'edit-btn-row' });
     const confirmBtn = createEl('button', { class: 'btn-inline-confirm' }, '✓ Valider');
     const cancelBtn  = createEl('button', { class: 'btn-inline-cancel' }, '✕ Annuler');
     btnRow.append(confirmBtn, cancelBtn);
 
     const confirm = () => {
-      grammar.title        = titleInput.value.trim() || grammar.title;
-      grammar.definition   = defInput.value.trim()   || grammar.definition;
-      grammar.construction = constInput.value.trim() || grammar.construction;
+      grammar.title            = titleInput.value.trim() || grammar.title;
+      grammar.definition       = defInput.value.trim()   || grammar.definition;
+      grammar.constructionHtml = constInput.value.trim() || null;
       renderGrammarBody(body, grammar);
       editBtn.style.display = '';
     };
@@ -493,14 +515,17 @@ function buildGrammarSection(grammar) {
 
     confirmBtn.addEventListener('click', confirm);
     cancelBtn.addEventListener('click', cancel);
-    [titleInput, defInput, constInput].forEach(el =>
+    [titleInput, defInput].forEach(el =>
       el.addEventListener('keydown', e => {
         if (e.key === 'Enter')  confirm();
         if (e.key === 'Escape') cancel();
       })
     );
+    constInput.addEventListener('keydown', e => {
+      if (e.key === 'Escape') cancel();
+    });
 
-    body.append(titleInput, defInput, constInput, btnRow);
+    body.append(titleInput, defInput, splitView, btnRow);
     titleInput.focus();
   });
 
@@ -511,7 +536,14 @@ function renderGrammarBody(body, grammar) {
   body.innerHTML = '';
   const strong = createEl('strong', {}, grammar.title);
   const sep    = document.createTextNode(` — ${grammar.definition}`);
-  const constr = createEl('div', { class: 'result-construction' }, grammar.construction);
+  const constr = createEl('div', { class: 'result-construction' });
+
+  if (grammar.constructionHtml) {
+    constr.innerHTML = grammar.constructionHtml;
+  } else {
+    constr.textContent = grammar.construction;
+  }
+
   body.append(strong, sep, constr);
 }
 
