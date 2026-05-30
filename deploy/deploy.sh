@@ -112,7 +112,7 @@ GIT_DIRTY=$(git status --porcelain | wc -l | tr -d ' ')
 [[ "$GIT_DIRTY" -gt 0 ]] && GIT_TAG="${GIT_SHA}-dirty" || GIT_TAG="$GIT_SHA"
 
 log "Building JAR (prod profile, commit ${GIT_TAG})..."
-./mvnw package -DskipTests -q -Dquarkus.profile=prod
+./mvnw clean package -DskipTests -q -Dquarkus.profile=prod
 
 log "Building Docker image (tag: ${GIT_TAG})..."
 docker build --platform linux/amd64 \
