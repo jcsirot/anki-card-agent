@@ -54,8 +54,9 @@ packages it into a `linux/amd64` Docker image and deploys to Cloud Run with Secr
 Three-step flow, partially server-side and partially browser-side:
 
 1. **Analyse** — `POST /api/analyze` → `MorphologicalAnalyzer` (Kuromoji) → returns `Token[]` (surface, reading, POS)
-2. **Generate card** — `POST /api/cards` → `AnkiCardAiService` (LangChain4j + Gemini) → returns `AnkiCard` JSON
-3. **Build payload + send to Anki** — `POST /api/anki/note-payload` (server applies furigana via `FuriganaService`, maps fields via `AnkiNoteMapper`) → browser receives the full `addNote` payload and POSTs it **directly** to AnkiConnect on `localhost:8765`
+2. **Generate card** — `POST /api/cards` → `AnkiCardAiService` (LangChain4j + Gemini) → `GrammarDiagramAiService` generates the `constructionHtml` diagram → returns `AnkiCard` JSON (including `grammar.constructionHtml`)
+3. **Furigana for UI** — `POST /api/analyze/furigana?type=ruby` → `MorphologicalAnalyzer.annotateRuby()` → HTML `<ruby>` tags for display
+4. **Build payload + send to Anki** — `POST /api/anki/note-payload` (server annotates sentence with `MorphologicalAnalyzer.annotateAnki()`, maps fields via `AnkiNoteMapper`) → browser receives the full `addNote` payload and POSTs it **directly** to AnkiConnect on `localhost:8765`
 
 The server never calls AnkiConnect; only the browser does.
 
@@ -65,27 +66,27 @@ All packages live under `org.chelonix.anki`:
 
 | Package | Contents |
 |---|---|
-| `agent` | `AnkiCardAiService` — LangChain4j AI service interface with embedded prompts |
-| `card` | Domain records: `AnkiCard`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `UserConfigResource` |
+| `agent` | `AnkiCardAiService` — card generation prompts; `GrammarDiagramAiService` — jp-* HTML diagram generation |
+| `card` | Domain records: `AnkiCard`, `GrammarSection` (incl. `constructionHtml`), `VocabularyItem`, `PartOfSpeech` |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `GrammarDiagramResource`, `UserConfigResource` |
 | `anki` | AnkiConnect data types (`AnkiNote`, `AnkiConnectRequest`, …) + `AnkiNoteMapper` + `AnkiFields` constants |
-| `analysis` | `MorphologicalAnalyzer` (Kuromoji wrapper) + `Token` record |
-| `furigana` | `FuriganaAnnotator` interface, `KuromojiAnnotator`, `FuriganaService` |
+| `analysis` | `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
 | `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
 
 ## Key Conventions
 
-### AI Service
-`AnkiCardAiService` is a plain Java interface annotated with `@RegisterAiService`. LangChain4j generates the implementation at build time. The full system prompt and user prompt are embedded as `@SystemMessage`/`@UserMessage` annotations on the method. The return type (`AnkiCard`) drives structured JSON parsing automatically — no manual deserialization needed.
+### AI Services
+`AnkiCardAiService` and `GrammarDiagramAiService` are plain Java interfaces annotated with `@RegisterAiService`. LangChain4j generates the implementation at build time. The full system prompt and user prompt are embedded as `@SystemMessage`/`@UserMessage` annotations on the method.
+- `AnkiCardAiService` returns `AnkiCard` (structured JSON parsing via Jackson)
+- `GrammarDiagramAiService` returns `String` (raw HTML); `GrammarDiagramResource.sanitize()` validates it
+- `CardResource.enrichWithDiagram()` calls both services sequentially, attaching `constructionHtml` to `GrammarSection`
 
-### FuriganaAnnotator plugin pattern
-`FuriganaService` selects an implementation at runtime by matching `FuriganaAnnotator#providerId()` to the `anki.furigana.provider` config property. To add a new provider:
-1. Create a class implementing `FuriganaAnnotator` in the `furigana` package
-2. Annotate it `@ApplicationScoped`
-3. Return the provider id from `providerId()`
-4. Set `anki.furigana.provider=<id>` in `application.properties`
+### Furigana
+`MorphologicalAnalyzer` provides two annotation methods:
+- `annotateAnki(sentence)` → bracket notation `漢字[reading]` with a leading space before each annotated token (required by Anki's furigana renderer). Used by `NotePayloadResource` for the `SentenceWithFurigana` Anki field.
+- `annotateRuby(sentence)` → HTML `<ruby>` tags. Exposed via `POST /api/analyze/furigana?type=ruby`. Used by `app.js` in `renderResult()` for the web UI sentence display.
 
-No other wiring is needed.
+Both methods skip tokens that contain no kanji (pure kana and katakana are output verbatim). `AnkiNoteMapper` additionally skips the `reading` field of vocabulary items whose `dictionaryForm` contains no kanji.
 
 ### UserConfigStore backend selection
 Two implementations exist: `FileUserConfigStore` (local) and `FirestoreUserConfigStore` (prod).

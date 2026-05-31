@@ -396,7 +396,7 @@ input[type="text"]::placeholder {
   display: inline-flex;
   align-items: center;
   gap: var(--gap-md);
-  font-family: var(--jp-font);
+  font-family: var(--jp-font), sans-serif;
   font-size: var(--jp-size);
   color: #111;
   line-height: 1.15;

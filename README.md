@@ -49,15 +49,15 @@ flowchart TD
     end
 
     subgraph Quarkus["Quarkus Server (port 8080)"]
-        AR["AnalysisResource\nPOST /api/analyze"]
+        AR["AnalysisResource\nPOST /api/analyze\nPOST /api/analyze/furigana"]
         CR["CardResource\nPOST /api/cards"]
+        GDR["GrammarDiagramResource\nPOST /api/grammar/diagram"]
         NPR["NotePayloadResource\nPOST /api/anki/note-payload\nGET /api/anki/config"]
         UCR["UserConfigResource\nGET/PUT /api/user/config"]
         MA["MorphologicalAnalyzer\n(Kuromoji)"]
         AI["AnkiCardAiService"]
+        GDA["GrammarDiagramAiService"]
         NM["AnkiNoteMapper"]
-        FS["FuriganaService"]
-        KA["KuromojiAnnotator"]
         UCS["UserConfigStore\n(file or Firestore)"]
     end
 
@@ -69,15 +69,17 @@ flowchart TD
     AR --> MA
     UI -->|"2. generate"| CR
     CR --> AI
+    CR --> GDA
     AI -->|"LLM call"| Gemini
-    UI -->|"3. note-payload"| NPR
+    GDA -->|"LLM call"| Gemini
+    UI -->|"3. furigana (ruby)"| AR
+    UI -->|"4. note-payload"| NPR
     NPR --> NM
-    NPR --> FS
-    FS --> KA
+    NPR --> MA
     NPR --> UCS
     UCR --> UCS
     UCS -.->|prod profile| Firestore
-    AnkiJS -->|"4. addNote (direct)"| AnkiConnect
+    AnkiJS -->|"5. addNote (direct)"| AnkiConnect
 ```
 
 ### Java Packages
@@ -86,12 +88,11 @@ All packages are under `org.chelonix.anki`.
 
 | Package | Role |
 |---|---|
-| `agent` | `AnkiCardAiService` interface — system & user prompts |
+| `agent` | `AnkiCardAiService` — card generation prompts; `GrammarDiagramAiService` — jp-* HTML diagram generation |
 | `card` | Domain model: `AnkiCard`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `UserConfigResource` |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `GrammarDiagramResource`, `UserConfigResource` |
 | `anki` | AnkiConnect client + `AnkiCard → Anki fields` mapping + `AnkiFields` constants |
-| `analysis` | Kuromoji morphological analyser + `Token` record |
-| `furigana` | `FuriganaAnnotator` interface, `KuromojiAnnotator` implementation, `FuriganaService` |
+| `analysis` | `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
 | `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
 
 ### Frontend
@@ -151,7 +152,6 @@ Key properties in `application.properties`:
 | `anki.connect-url` | `http://localhost:8765` | AnkiConnect URL returned to the browser |
 | `anki.deck-name` | `Default` | Default Anki deck |
 | `anki.note-type` | `Anki Agent` | Anki note type name |
-| `anki.furigana.provider` | `kuromoji` | Furigana provider |
 | `anki.user-config.backend` | `file` | Storage backend: `file` or `firestore` |
 
 ### AnkiConnect CORS
@@ -269,8 +269,8 @@ After DNS propagates, add `https://anki.chelonix.org/` to the **Authorized redir
 3. Click "Analyser" → tokens shown with reading on hover
 4. Fill in the grammar point (or check "No grammar point")
 5. Double-click tokens to add them to the vocabulary list
-6. Click "✦ Generate Card" → AI generates the card
-7. Review and edit (translation, grammar, vocabulary) if needed
+6. Click "✦ Generate Card" → AI generates the card (with grammar HTML diagram)
+7. Review and edit (translation, grammar HTML, vocabulary) if needed
 8. Click "🗂 Envoyer à Anki" → card is added to Anki
 9. Click "＋ Nouvelle carte" to start over
 ```
@@ -278,15 +278,6 @@ After DNS propagates, add `https://anki.chelonix.org/` to the **Authorized redir
 ---
 
 ## Extensibility
-
-### Adding a furigana provider (e.g. `ai`)
-
-1. Create `AiFuriganaAnnotator implements FuriganaAnnotator` in the `furigana` package
-2. Implement `providerId()` → `"ai"` and `annotate(String sentence)`
-3. Annotate with `@ApplicationScoped`
-4. Set in `application.properties`: `anki.furigana.provider=ai`
-
-No other wiring needed — `FuriganaService` selects the implementation by its `providerId()`.
 
 ### Adding a user config storage backend
 
