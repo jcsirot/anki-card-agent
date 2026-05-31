@@ -24,6 +24,9 @@ PROVIDER_ID="${SERVICE}-github-provider"
 log() { echo "▶ $*"; }
 
 # ── 1. Ensure the runtime SA has deployment permissions ──────────────────────
+log "Enabling IAM Credentials API (required for WIF token exchange)..."
+gcloud services enable iamcredentials.googleapis.com --project "$PROJECT" --quiet
+
 log "Granting Artifact Registry writer to ${SA_EMAIL}..."
 gcloud projects add-iam-policy-binding "$PROJECT" \
   --member="serviceAccount:${SA_EMAIL}" \
