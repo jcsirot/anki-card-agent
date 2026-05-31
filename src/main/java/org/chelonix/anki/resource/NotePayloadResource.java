@@ -10,6 +10,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import io.quarkus.security.identity.SecurityIdentity;
+import org.chelonix.anki.analysis.MorphologicalAnalyzer;
 import org.chelonix.anki.anki.AddNoteParams;
 import org.chelonix.anki.anki.AnkiConnectRequest;
 import org.chelonix.anki.anki.AnkiNote;
@@ -19,7 +20,6 @@ import org.chelonix.anki.anki.CreateModelParams;
 import org.chelonix.anki.anki.UpdateModelStylingParams;
 import org.chelonix.anki.anki.UpdateModelTemplatesParams;
 import org.chelonix.anki.card.AnkiCard;
-import org.chelonix.anki.furigana.FuriganaService;
 import org.chelonix.anki.userconfig.FileUserConfigStore;
 import org.chelonix.anki.userconfig.UserConfigStore;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -55,7 +55,7 @@ public class NotePayloadResource {
     String noteType;
 
     @Inject
-    FuriganaService furiganaService;
+    MorphologicalAnalyzer morphologicalAnalyzer;
 
     @Inject
     Instance<UserConfigStore> userConfigStore;
@@ -85,7 +85,7 @@ public class NotePayloadResource {
         String userId       = FileUserConfigStore.userIdFromEmail(identity.getPrincipal().getName());
         String userDeckName = userConfigStore.get().load(userId).deckName();
         String effectiveDeck = (userDeckName != null && !userDeckName.isBlank()) ? userDeckName : defaultDeckName;
-        String sentenceWithFurigana = furiganaService.annotate(card.sentence());
+        String sentenceWithFurigana = morphologicalAnalyzer.annotateAnki(card.sentence());
         var fields = AnkiNoteMapper.toFields(card, sentenceWithFurigana);
         var note   = new AnkiNote(effectiveDeck, noteType, fields, List.of());
         return new AnkiConnectRequest<>("addNote", new AddNoteParams(note));

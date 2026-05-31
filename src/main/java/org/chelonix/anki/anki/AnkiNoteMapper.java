@@ -64,7 +64,7 @@ public class AnkiNoteMapper {
 
             sb.append("<div class=\"vocab-meta\">");
             sb.append("<span class=\"vocab-word\">").append(item.dictionaryForm()).append("</span>");
-            if (item.reading() != null && !item.reading().isBlank()) {
+            if (item.reading() != null && !item.reading().isBlank() && hasKanji(item.dictionaryForm())) {
                 sb.append("<span class=\"vocab-reading\">").append(item.reading()).append("</span>");
             }
             sb.append("<span class=\"word-type ").append(wordTypeCssClass(item.partOfSpeech())).append("\">")
@@ -76,6 +76,15 @@ public class AnkiNoteMapper {
             sb.append("</div>");
         }
         return sb.toString();
+    }
+
+    /** Returns true if the string contains at least one kanji character. */
+    private static boolean hasKanji(String text) {
+        if (text == null) return false;
+        return text.chars().anyMatch(c ->
+                (c >= 0x4E00 && c <= 0x9FFF) ||
+                (c >= 0x3400 && c <= 0x4DBF) ||
+                (c >= 0xF900 && c <= 0xFAFF));
     }
 
     private static String wordTypeLabel(PartOfSpeech pos) {

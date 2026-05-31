@@ -369,13 +369,21 @@ sendAnkiBtn.addEventListener('click', async () => {
   }
 });
 
-function renderResult(card) {
+async function renderResult(card) {
   resultContent.innerHTML = '';
 
-  // Sentence with furigana (read-only)
+  // Sentence with furigana (read-only) — fetched from server
   const sentenceEl = createEl('div', { class: 'result-sentence' });
-  sentenceEl.innerHTML = lastTokens ? toRubyHtml(lastTokens) : escapeHtml(card.sentence);
+  sentenceEl.innerHTML = escapeHtml(card.sentence); // placeholder while loading
   resultContent.appendChild(sentenceEl);
+  fetch('/api/analyze/furigana?type=ruby', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sentence: card.sentence }),
+  })
+    .then(r => r.ok ? r.text() : null)
+    .then(html => { if (html) sentenceEl.innerHTML = html; })
+    .catch(() => {}); // keep plain text on error
 
   // Translation row
   resultContent.appendChild(buildInlineEditRow({
@@ -625,17 +633,6 @@ function enterVocabItemEdit(li, v, index) {
 
   li.append(dictInput, readInput, defInput, confirmBtn, cancelBtn);
   dictInput.focus();
-}
-
-// ── Furigana helpers ──────────────────────────────────────────
-function toRubyHtml(tokens) {
-  return tokens.map(token => {
-    const { surface, reading, partOfSpeech } = token;
-    if (partOfSpeech !== '記号' && reading && reading !== surface) {
-      return `<ruby>${escapeHtml(surface)}<rt>${escapeHtml(reading)}</rt></ruby>`;
-    }
-    return escapeHtml(surface);
-  }).join('');
 }
 
 function escapeHtml(str) {

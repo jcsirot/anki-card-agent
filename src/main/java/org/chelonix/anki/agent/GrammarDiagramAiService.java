@@ -44,6 +44,7 @@ public interface GrammarDiagramAiService {
             - For verbs in plain/dictionary form: always use V-る (affirmative) or V-ない (negative), never V-plain or V-dict or V-base
             - For the masu stem (連用形): always write V-<span class="jp-strike">ます</span> inside the pill rather than V-stem or V-masu-stem
             - Brackets (jp-bracket-left / jp-bracket-right) must NEVER be the first or last element of the jp-grammar container; they only appear in the middle to group alternatives between two fixed parts (e.g. prefix + [ alt1 / alt2 ] + suffix)
+            - If a jp-stack contains only ONE row, omit the brackets entirely (a single option needs no grouping)
 
             EXAMPLES:
 
