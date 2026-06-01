@@ -45,6 +45,8 @@ public interface GrammarDiagramAiService {
             - For the masu stem (連用形): always write V-<span class="jp-strike">ます</span> inside the pill rather than V-stem or V-masu-stem
             - Brackets (jp-bracket-left / jp-bracket-right) must NEVER be the first or last element of the jp-grammar container; they only appear in the middle to group alternatives between two fixed parts (e.g. prefix + [ alt1 / alt2 ] + suffix)
             - If a jp-stack contains only ONE row, omit the brackets entirely (a single option needs no grouping)
+            - NEVER use generic terms like "Phrase", "Clause", "Sentence", "Predicate" or "S" as pills; always use the specific conjugation form instead (V-る, V-た, V-て, V-ない, V-ば, V-たら, い-Adj, な-Adj, N, etc.)
+            - Always make connectors explicit in the pill: if a な-Adj requires な (resp で) before the grammar pattern, write な-Adj+な (resp な-Adj+で) as a pill; if a noun requires の, write N+の; if a な-Adj or noun takes だ, write な-Adj+だ or N+だ
 
             EXAMPLES:
 
