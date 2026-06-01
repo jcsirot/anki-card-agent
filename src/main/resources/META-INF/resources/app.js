@@ -26,6 +26,7 @@ async function checkAuth() {
     // Only initialise AnkiConnect config after we know the user is authenticated
     await initAnki();
     checkAnkiModel();
+    restoreFromHistory();
     return true;
   }
 
@@ -118,6 +119,10 @@ async function checkAnkiTemplates(noteType) {
 checkAuth();
 initConfigPage();
 
+// ── History API ────────────────────────────────────────────────
+// Set initial state on fresh navigation (not after back/forward).
+if (!history.state) history.replaceState({ step: 'initial' }, '');
+
 // ── Build version ─────────────────────────────────────────────
 fetch('/api/build-info')
   .then(r => r.ok ? r.json() : null)
@@ -139,6 +144,7 @@ const noGrammarCheck  = document.getElementById('no-grammar-check');
 noGrammarCheck.addEventListener('change', () => {
   grammarInput.disabled = noGrammarCheck.checked;
   if (noGrammarCheck.checked) grammarInput.value = '';
+  updateAnalyzedState();
 });
 const vocabSection    = document.getElementById('vocab-section');
 const vocabList       = document.getElementById('vocab-list');
@@ -161,11 +167,13 @@ function addVocabWord(word) {
   if (!word || vocabWords.has(word)) return;
   vocabWords.add(word);
   renderVocabList();
+  updateAnalyzedState();
 }
 
 function removeVocabWord(word) {
   vocabWords.delete(word);
   renderVocabList();
+  updateAnalyzedState();
 }
 
 function renderVocabList() {
@@ -222,6 +230,7 @@ analyzeBtn.addEventListener('click', async () => {
     const tokens = await response.json();
     lastTokens = tokens;
     showTokenDisplay(tokens);
+    history.pushState({ step: 'analyzed', sentence, tokens }, '');
   } catch (err) {
     sentenceDisplay.innerHTML = `<p class="error">Erreur : ${err.message}</p>`;
     sentenceDisplay.classList.remove('hidden');
@@ -232,32 +241,16 @@ analyzeBtn.addEventListener('click', async () => {
 });
 
 function resetAll() {
-  sentenceDisplay.classList.add('hidden');
-  sentenceDisplay.innerHTML = '';
-  sentenceInput.value = '';
-  sentenceInput.classList.remove('hidden');
-  sentenceInput.focus();
-  resetBtn.classList.add('hidden');
-  analyzeBtn.classList.remove('hidden');
-  analyzeBtn.disabled = true;
-  grammarSection.classList.add('hidden');
-  document.getElementById('grammar-point').value = '';
-  noGrammarCheck.checked = false;
-  grammarInput.disabled = false;
-  vocabSection.classList.add('hidden');
-  vocabWords.clear();
-  renderVocabList();
-  resultSection.classList.add('hidden');
-  resultContent.innerHTML = '';
-  sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
-  sendAnkiBtn.disabled = false;
-  sendAnkiBtn.classList.remove('btn-generate--success');
-  newCardBtn.classList.add('hidden');
-  lastGeneratedCard = null;
-  lastTokens = null;
+  restoreInitialView('');
+  history.pushState({ step: 'initial' }, '');
 }
 
-resetBtn.addEventListener('click', resetAll);
+// "Modifier" preserves the sentence for editing; "Nouvelle carte" clears everything.
+resetBtn.addEventListener('click', () => {
+  const sentence = sentenceInput.value.trim() || sentenceDisplay.textContent.trim();
+  restoreInitialView(sentence);
+  history.pushState({ step: 'initial', sentence }, '');
+});
 newCardBtn.addEventListener('click', resetAll);
 
 function setLoading(loading) {
@@ -318,6 +311,12 @@ generateBtn.addEventListener('click', async () => {
   const grammarPoint    = noGrammar ? null : document.getElementById('grammar-point').value.trim();
   const vocabularyWords = [...vocabWords];
 
+  // Snapshot the analyzed form state before navigating forward
+  history.replaceState({
+    step: 'analyzed', sentence, tokens: lastTokens,
+    grammarPoint, noGrammar, vocabWords: vocabularyWords,
+  }, '');
+
   generateBtn.disabled = true;
   generateBtn.classList.add('btn-generate--loading');
   generateBtn.querySelector('.btn-label').textContent = 'Génération…';
@@ -335,6 +334,11 @@ generateBtn.addEventListener('click', async () => {
 
     lastGeneratedCard = await response.json();
     renderResult(lastGeneratedCard);
+    history.pushState({
+      step: 'result', sentence, tokens: lastTokens,
+      grammarPoint, noGrammar, vocabWords: vocabularyWords,
+      card: lastGeneratedCard,
+    }, '');
   } catch (err) {
     resultContent.innerHTML = `<p class="error">Erreur : ${err.message}</p>`;
     resultSection.classList.remove('hidden');
@@ -435,6 +439,7 @@ function buildInlineEditRow({ label, getValue, setValue, inputClass = 'result-ed
       setValue(val);
       display.textContent = val;
       restore();
+      updateResultState();
     };
     const cancel = () => restore();
 
@@ -515,6 +520,7 @@ function buildGrammarSection(grammar) {
       grammar.constructionHtml = constInput.value.trim() || null;
       renderGrammarBody(body, grammar);
       editBtn.style.display = '';
+      updateResultState();
     };
     const cancel = () => {
       renderGrammarBody(body, grammar);
@@ -593,6 +599,7 @@ function renderVocabItemView(li, v, index) {
   deleteBtn.addEventListener('click', () => {
     lastGeneratedCard.vocabulary.splice(index, 1);
     li.remove();
+    updateResultState();
   });
 
   li.append(display, editBtn, deleteBtn);
@@ -616,6 +623,7 @@ function enterVocabItemEdit(li, v, index) {
     v.definition     = defInput.value.trim()  || v.definition;
     lastGeneratedCard.vocabulary[index] = v;
     renderVocabItemView(li, v, index);
+    updateResultState();
   };
   const cancel = () => {
     Object.assign(v, orig);
@@ -649,3 +657,95 @@ function createEl(tag, attrs = {}, text = null) {
   if (text !== null) el.textContent = text;
   return el;
 }
+
+// ── Grammar input change → keep analyzed history entry in sync ─
+grammarInput.addEventListener('input', updateAnalyzedState);
+
+// ── History helpers ───────────────────────────────────────────
+
+/** Reset all DOM to the blank initial state without touching history. */
+function restoreInitialView(sentence = '') {
+  sentenceDisplay.classList.add('hidden');
+  sentenceDisplay.innerHTML = '';
+  sentenceInput.value = sentence;
+  sentenceInput.classList.remove('hidden');
+  sentenceInput.focus();
+  resetBtn.classList.add('hidden');
+  analyzeBtn.classList.remove('hidden');
+  analyzeBtn.disabled = sentence === '';
+  grammarSection.classList.add('hidden');
+  grammarInput.value = '';
+  noGrammarCheck.checked = false;
+  grammarInput.disabled = false;
+  vocabSection.classList.add('hidden');
+  vocabWords.clear();
+  renderVocabList();
+  resultSection.classList.add('hidden');
+  resultContent.innerHTML = '';
+  sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
+  sendAnkiBtn.disabled = false;
+  sendAnkiBtn.classList.remove('btn-generate--success');
+  newCardBtn.classList.add('hidden');
+  lastGeneratedCard = null;
+  lastTokens = null;
+}
+
+/** Restore the analyzed step (tokens shown, grammar/vocab form). */
+function restoreAnalyzedView(state) {
+  restoreInitialView();
+  sentenceInput.value = state.sentence;
+  lastTokens = state.tokens;
+  showTokenDisplay(state.tokens);
+  if (state.noGrammar) {
+    noGrammarCheck.checked = true;
+    grammarInput.disabled = true;
+  } else {
+    grammarInput.value = state.grammarPoint ?? '';
+  }
+  (state.vocabWords ?? []).forEach(w => vocabWords.add(w));
+  renderVocabList();
+}
+
+/** Restore the result step (analyzed view + card rendered). */
+async function restoreResultView(state) {
+  restoreAnalyzedView(state);
+  lastGeneratedCard = state.card;
+  await renderResult(state.card);
+}
+
+/** Replace the current analyzed history entry with up-to-date form values. */
+function updateAnalyzedState() {
+  if (history.state?.step !== 'analyzed') return;
+  const sentence = sentenceInput.value.trim() || sentenceDisplay.textContent.trim();
+  history.replaceState({
+    step: 'analyzed',
+    sentence,
+    tokens: lastTokens,
+    grammarPoint: noGrammarCheck.checked ? null : grammarInput.value.trim(),
+    noGrammar: noGrammarCheck.checked,
+    vocabWords: [...vocabWords],
+  }, '');
+}
+
+/** Replace the current result history entry with the latest card state. */
+function updateResultState() {
+  if (history.state?.step !== 'result') return;
+  history.replaceState({ ...history.state, card: lastGeneratedCard }, '');
+}
+
+/** Restore UI from an existing history.state on page load (e.g. after refresh). */
+function restoreFromHistory() {
+  const s = history.state;
+  if (!s || s.step === 'initial') return;
+  if (s.step === 'analyzed') restoreAnalyzedView(s);
+  if (s.step === 'result')   restoreResultView(s);
+}
+
+// ── Popstate ──────────────────────────────────────────────────
+window.addEventListener('popstate', e => {
+  const s = e.state;
+  if (!s) return;
+  if (s.step === 'initial')  restoreInitialView(s.sentence ?? '');
+  if (s.step === 'analyzed') restoreAnalyzedView(s);
+  if (s.step === 'result')   restoreResultView(s);
+});
