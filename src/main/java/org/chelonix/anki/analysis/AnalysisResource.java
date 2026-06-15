@@ -15,6 +15,10 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.util.List;
 
+/**
+ * Morphological analysis resource for Japanese sentences. Provides endpoints for tokenization
+ * and furigana annotation.
+ */
 @Path("/api/analyze")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)

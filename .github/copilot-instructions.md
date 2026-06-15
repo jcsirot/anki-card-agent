@@ -75,6 +75,9 @@ All packages live under `org.chelonix.anki`:
 
 ## Key Conventions
 
+### Coding Style
+- Use 4 spaces for indentation in all code files (Java, CSS, JS, HTML, etc.).
+
 ### AI Services
 `AnkiCardAiService` and `GrammarDiagramAiService` are plain Java interfaces annotated with `@RegisterAiService`. LangChain4j generates the implementation at build time. The full system prompt and user prompt are embedded as `@SystemMessage`/`@UserMessage` annotations on the method.
 - `AnkiCardAiService` returns `AnkiCard` (structured JSON parsing via Jackson)
