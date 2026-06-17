@@ -204,6 +204,30 @@
     </div><!-- /.container -->
   </div><!-- /#app-content -->
 
+  <script>
+    // Global fetch wrapper to redirect to login when the server returns an
+    // authentication redirect or 401. Must run before app.js so all fetch calls
+    // go through this wrapper.
+    (function() {
+      const _origFetch = window.fetch.bind(window);
+      window.fetch = async function(...args) {
+        const res = await _origFetch(...args);
+        try {
+          // opaqueredirect is returned when the server redirected the protected
+          // endpoint to the OIDC provider and fetch was called with redirect: 'manual'.
+          if (res && (res.type === 'opaqueredirect' || res.status === 401)) {
+            // Redirect the browser to the home page which shows the login screen.
+            window.location.href = '/';
+            // Return the response in case callers inspect it before navigation.
+            return res;
+          }
+        } catch (e) {
+          // Ignore and return original response on any unexpected error.
+        }
+        return res;
+      };
+    })();
+  </script>
   <script type="module" src="app.js"></script>
   <div id="build-version" class="build-version"></div>
 </body>
