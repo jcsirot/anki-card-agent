@@ -47,6 +47,8 @@ public class MorphologicalAnalyzer {
         .toList();
     Log.debugf("tokens: %s", tokens);
     tokens = postProcess(tokens);
+    // 2nd pass
+    tokens = postProcess(tokens);
     Log.debugf("post-processing tokens: %s", tokens);
     return tokens;
   }
