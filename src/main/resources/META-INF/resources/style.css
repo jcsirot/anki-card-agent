@@ -1091,6 +1091,32 @@ input[type="text"]:disabled {
   align-items: flex-start;
 }
 
+.library-section-title {
+  font-size: 1.2rem;
+  color: #0f3460;
+}
+
+.library-import-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.library-import-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.library-status {
+  font-size: 0.95rem;
+  color: #555;
+}
+
+.library-status--error {
+  color: #b91c1c;
+}
+
 .library-empty-title {
   font-size: 1.2rem;
   color: #0f3460;
@@ -1101,6 +1127,52 @@ input[type="text"]:disabled {
   color: #555;
   line-height: 1.5;
   max-width: 560px;
+}
+
+.library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.library-item {
+  border: 1px solid #e7e2d8;
+  border-radius: 10px;
+  background: #fcfaf6;
+  padding: 14px;
+}
+
+.library-item-title {
+  font-size: 1.05rem;
+  color: #0f3460;
+  margin-bottom: 4px;
+}
+
+.library-item-meta {
+  font-size: 0.82rem;
+  color: #666;
+  margin-bottom: 10px;
+}
+
+.library-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.library-tag {
+  display: inline-block;
+  background: #e8f0fe;
+  color: #1a4db8;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.library-item-tags-empty {
+  font-size: 0.85rem;
+  color: #888;
 }
 
 /* ── Settings drawer ────────────────────────────────────────── */

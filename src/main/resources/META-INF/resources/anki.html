@@ -270,13 +270,46 @@
       </header>
 
       <section class="input-section">
-        <div class="library-empty-state">
+        <h2 class="library-section-title">Importer un fichier .txt</h2>
+        <div class="library-import-row">
+          <label class="file-input-label" for="library-file-input">
+            <span id="library-file-name">Choisir un fichier .txt…</span>
+          </label>
+          <input type="file" id="library-file-input" accept=".txt,text/plain" class="file-input-hidden" />
+        </div>
+        <div class="library-import-form">
+          <label class="field-label" for="library-title-input">
+            Titre
+          </label>
+          <input type="text" id="library-title-input" placeholder="Titre du texte" autocomplete="off" />
+
+          <label class="field-label" for="library-tags-input">
+            Tags
+            <span class="hint">Séparés par des virgules</span>
+          </label>
+          <input type="text" id="library-tags-input" placeholder="roman, jlpt-n3, presse..." autocomplete="off" />
+
+          <div class="btn-row">
+            <button id="library-import-btn" class="btn-primary" disabled>Importer</button>
+          </div>
+        </div>
+
+        <p id="library-import-status" class="library-status hidden"></p>
+      </section>
+
+      <section class="input-section" style="margin-top: 16px;">
+        <h2 class="library-section-title">Mes textes</h2>
+        <p id="library-loading" class="library-status hidden">⏳ Chargement de la bibliothèque…</p>
+        <p id="library-error" class="library-status library-status--error hidden"></p>
+
+        <div id="library-empty" class="library-empty-state hidden">
           <h2 class="library-empty-title">Aucun texte pour le moment</h2>
           <p class="library-empty-text">
-            Votre bibliothèque est vide. Vous pourrez bientôt y ajouter des textes pour les relire dans le lecteur.
+            Votre bibliothèque est vide. Importez un fichier .txt pour commencer.
           </p>
-          <button class="btn-primary" disabled aria-disabled="true">Importer un texte</button>
         </div>
+
+        <div id="library-list" class="library-list hidden"></div>
       </section>
     </div><!-- /#tab-library -->
 

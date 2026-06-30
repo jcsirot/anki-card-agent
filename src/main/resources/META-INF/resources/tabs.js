@@ -1,6 +1,8 @@
 import { initReader } from './reader.js';
+import { initLibrary, refreshLibrary } from './library.js';
 
 let readerInitialized = false;
+let libraryInitialized = false;
 
 export function switchTab(tab) {
     const cardAgentEl = document.getElementById('tab-card-agent');
@@ -19,6 +21,11 @@ export function switchTab(tab) {
         cardAgentEl.classList.add('hidden');
         readerEl.classList.add('hidden');
         libraryEl.classList.remove('hidden');
+        if (!libraryInitialized) {
+            initLibrary();
+            libraryInitialized = true;
+        }
+        refreshLibrary();
     } else {
         readerEl.classList.add('hidden');
         libraryEl.classList.add('hidden');

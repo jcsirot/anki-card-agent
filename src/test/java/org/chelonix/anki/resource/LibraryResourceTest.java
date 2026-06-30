@@ -65,10 +65,145 @@ class LibraryResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void createText_importsTxtAndListsIt() {
+        given()
+            .contentType("application/json")
+            .body("""
+                    {
+                      "title": "Mon texte",
+                      "tags": ["roman", " jp ", "roman", ""],
+                      "content": "これはテストです。",
+                      "contentType": "text/plain"
+                    }
+                    """)
+        .when()
+            .post("/api/library/texts")
+        .then()
+            .statusCode(200)
+            .body("title", is("Mon texte"))
+            .body("tags[0]", is("roman"))
+            .body("tags[1]", is("jp"));
+
+        given()
+        .when()
+            .get("/api/library/texts")
+        .then()
+            .statusCode(200)
+            .body("$", hasSize(1))
+            .body("[0].title", is("Mon texte"));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void createText_rejectsEmptyContent() {
+        given()
+            .contentType("application/json")
+            .body("""
+                    {
+                      "title": "Vide",
+                      "tags": [],
+                      "content": "   ",
+                      "contentType": "text/plain"
+                    }
+                    """)
+        .when()
+            .post("/api/library/texts")
+        .then()
+            .statusCode(400)
+            .body("error", is("Le contenu est obligatoire."));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void createText_rejectsNonPlainTextType() {
+        given()
+            .contentType("application/json")
+            .body("""
+                    {
+                      "title": "Markdown",
+                      "tags": [],
+                      "content": "## test",
+                      "contentType": "text/markdown"
+                    }
+                    """)
+        .when()
+            .post("/api/library/texts")
+        .then()
+            .statusCode(400)
+            .body("error", is("Le type de contenu doit être text/plain."));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void createText_rejectsOverOneMegabyte() {
+        String huge = "a".repeat(1_048_577);
+
+        given()
+            .contentType("application/json")
+            .body("""
+                    {
+                      "title": "Gros",
+                      "tags": [],
+                      "content": "%s",
+                      "contentType": "text/plain"
+                    }
+                    """.formatted(huge))
+        .when()
+            .post("/api/library/texts")
+        .then()
+            .statusCode(413)
+            .body("error", is("Le texte dépasse la taille maximale de 1 Mo."));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void createText_rejectsWhenUserReachedLimit() {
+        String alice = FileUserConfigStore.userIdFromEmail("alice@example.com");
+        for (int i = 0; i < 50; i++) {
+            store.get().create(alice, new NewLibraryText("Doc " + i, List.of(), "content", "text/plain"));
+        }
+
+        given()
+            .contentType("application/json")
+            .body("""
+                    {
+                      "title": "Overflow",
+                      "tags": [],
+                      "content": "encore un texte",
+                      "contentType": "text/plain"
+                    }
+                    """)
+        .when()
+            .post("/api/library/texts")
+        .then()
+            .statusCode(409)
+            .body("error", is("La bibliothèque est limitée à 50 textes."));
+    }
+
+    @Test
     void listTexts_requiresAuthentication() {
         given()
         .when()
             .get("/api/library/texts")
+        .then()
+            .statusCode(401);
+    }
+
+    @Test
+    void createText_requiresAuthentication() {
+        given()
+            .contentType("application/json")
+            .body("""
+                    {
+                      "title": "Sans auth",
+                      "tags": [],
+                      "content": "test",
+                      "contentType": "text/plain"
+                    }
+                    """)
+        .when()
+            .post("/api/library/texts")
         .then()
             .statusCode(401);
     }
