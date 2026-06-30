@@ -1040,6 +1040,7 @@ input[type="text"]:disabled {
 .file-input-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -1081,6 +1082,25 @@ input[type="text"]:disabled {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 8px;
+}
+
+.library-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.library-empty-title {
+  font-size: 1.2rem;
+  color: #0f3460;
+}
+
+.library-empty-text {
+  font-size: 0.95rem;
+  color: #555;
+  line-height: 1.5;
+  max-width: 560px;
 }
 
 /* ── Settings drawer ────────────────────────────────────────── */

@@ -1,6 +1,7 @@
 export function initReader() {
     const fileInput      = document.getElementById('text-file-input');
     const fileNameLabel  = document.getElementById('file-name');
+    const pasteBtn       = document.getElementById('paste-btn');
     const uploadBtn      = document.getElementById('upload-btn');
     const resultSection  = document.getElementById('reader-result');
     const readerContent  = document.getElementById('reader-content');
@@ -20,26 +21,55 @@ export function initReader() {
     let currentPage = 0;
     let totalPages  = 1;
     let isVertical  = false;
+    let importedText = '';
 
     // ── File selection ────────────────────────────────────────
     fileInput.addEventListener('change', () => {
         const file = fileInput.files[0];
+        importedText = '';
         fileNameLabel.textContent = file ? file.name : 'Choisir un fichier…';
         uploadBtn.disabled = !file;
+    });
+
+    pasteBtn.addEventListener('click', async () => {
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+            showError("Le navigateur n'autorise pas la lecture du presse-papiers.");
+            return;
+        }
+
+        pasteBtn.disabled = true;
+        const initialLabel = pasteBtn.textContent;
+        pasteBtn.textContent = '⏳ Import…';
+
+        try {
+            const text = await navigator.clipboard.readText();
+            if (!text || text.trim().length === 0) {
+                throw new Error('Le presse-papiers est vide.');
+            }
+
+            importedText = text;
+            fileInput.value = '';
+            fileNameLabel.textContent = `Presse-papiers (${text.length} caractères)`;
+            uploadBtn.disabled = false;
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            pasteBtn.disabled = false;
+            pasteBtn.textContent = initialLabel;
+        }
     });
 
     // ── Upload & analyse ──────────────────────────────────────
     uploadBtn.addEventListener('click', async () => {
         const file = fileInput.files[0];
-        if (!file) return;
+        const text = importedText || (file ? await file.text() : '');
+        if (!text) return;
 
         uploadBtn.disabled = true;
         uploadBtn.textContent = '⏳ Analyse…';
         resultSection.classList.add('hidden');
 
         try {
-            const text = await file.text();
-
             const uploadRes = await fetch('/api/reader/upload', {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -56,8 +86,7 @@ export function initReader() {
             resultSection.classList.remove('hidden');
             if (isVertical) resetPagination();
         } catch (err) {
-            readerInner.innerHTML = `<p class="error">Erreur : ${err.message}</p>`;
-            resultSection.classList.remove('hidden');
+            showError(err.message);
         } finally {
             uploadBtn.disabled = false;
             uploadBtn.textContent = 'Analyser';
@@ -243,6 +272,11 @@ export function initReader() {
             const readingAttr = reading ? ` data-reading="${escapeHtml(reading)}"` : '';
             return `<span class="reader-token" data-surface="${escapeHtml(surface)}" data-base-form="${escapeHtml(baseForm ?? surface)}"${readingAttr}>${inner}</span>`;
         }).join('');
+    }
+
+    function showError(message) {
+        readerInner.innerHTML = `<p class="error">Erreur : ${message}</p>`;
+        resultSection.classList.remove('hidden');
     }
 }
 

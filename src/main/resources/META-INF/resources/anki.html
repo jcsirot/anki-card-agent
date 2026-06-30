@@ -54,6 +54,7 @@
     <nav class="tab-nav" aria-label="Navigation principale">
       <a href="#card-agent" class="tab-link" data-tab="card-agent">🃏 Card Agent</a>
       <a href="#reader" class="tab-link" data-tab="reader">📖 Lecteur</a>
+      <a href="#library" class="tab-link" data-tab="library">📚 Bibliothèque</a>
     </nav>
 
     <!-- ── Card Agent tab ─────────────────────────────────────── -->
@@ -191,6 +192,7 @@
             <span id="file-name">Choisir un fichier…</span>
           </label>
           <input type="file" id="text-file-input" accept=".txt,text/plain" class="file-input-hidden" />
+          <button id="paste-btn" class="btn-secondary">Coller</button>
           <button id="upload-btn" class="btn-primary" disabled>Analyser</button>
         </div>
       </section>
@@ -259,6 +261,24 @@
         </div>
       </section>
     </div><!-- /#tab-reader -->
+
+    <!-- ── Library tab ────────────────────────────────────────── -->
+    <div id="tab-library" class="hidden">
+      <header>
+        <h1>📚 Bibliothèque de textes</h1>
+        <p class="subtitle">Retrouvez vos textes importés pour la lecture</p>
+      </header>
+
+      <section class="input-section">
+        <div class="library-empty-state">
+          <h2 class="library-empty-title">Aucun texte pour le moment</h2>
+          <p class="library-empty-text">
+            Votre bibliothèque est vide. Vous pourrez bientôt y ajouter des textes pour les relire dans le lecteur.
+          </p>
+          <button class="btn-primary" disabled aria-disabled="true">Importer un texte</button>
+        </div>
+      </section>
+    </div><!-- /#tab-library -->
 
     </div><!-- /.container -->
   </div><!-- /#app-content -->
