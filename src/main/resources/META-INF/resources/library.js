@@ -225,6 +225,7 @@ async function openLibraryTextInReader(event) {
             textId: text.id || textId,
             title: text.title || 'Sans titre',
             content: text.content,
+            tags: text.tags || [],
         };
         if (typeof window.__ankiOpenReaderTab === 'function') {
             window.__ankiOpenReaderTab(payload);

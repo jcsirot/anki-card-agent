@@ -9,6 +9,7 @@ export function initReader() {
     const resultSection = document.getElementById('reader-result');
     const readerContent = document.getElementById('reader-content');
     const readerInner = document.getElementById('reader-inner');
+    const readerTags = document.getElementById('reader-tags');
     const writingModeBtn = document.getElementById('writing-mode-toggle');
     const pagination = document.getElementById('reader-pagination');
     const prevBtn = document.getElementById('reader-prev');
@@ -39,6 +40,9 @@ export function initReader() {
         if (!tabId) return;
 
         activeTabId = tabId;
+
+        renderReaderTags(event?.detail?.tags || []);
+
         const cached = readerStateByTab.get(tabId);
         if (cached?.doc) {
             restoreState(cached);
@@ -287,6 +291,21 @@ export function initReader() {
     function showError(message) {
         readerInner.innerHTML = `<p class="error">Erreur : ${message}</p>`;
         resultSection.classList.remove('hidden');
+    }
+
+    function renderReaderTags(tags) {
+        readerTags.innerHTML = '';
+        if (!tags || tags.length === 0) {
+            readerTags.classList.add('hidden');
+            return;
+        }
+        for (const tag of tags) {
+            const pill = document.createElement('span');
+            pill.className = 'reader-tag';
+            pill.textContent = tag;
+            readerTags.appendChild(pill);
+        }
+        readerTags.classList.remove('hidden');
     }
 
     async function analyzeText(text) {

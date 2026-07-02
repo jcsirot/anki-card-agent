@@ -18,9 +18,10 @@ export function switchTab(tabId) {
     setActiveTab(target, { pushHistory: true });
 }
 
-export function openReaderDynamicTab({ textId, title, content, text }) {
+export function openReaderDynamicTab({ textId, title, content, text, tags }) {
     const textContent = content ?? text;
     const safeTitle = title || 'Sans titre';
+    const safeTags = Array.isArray(tags) ? tags : [];
     const tabId = `reader:${textId}`;
     if (!dynamicTabs.has(tabId)) {
         dynamicTabs.set(tabId, {
@@ -29,6 +30,7 @@ export function openReaderDynamicTab({ textId, title, content, text }) {
             title: safeTitle,
             icon: '📖',
             content: textContent,
+            tags: safeTags,
         });
         renderDynamicTabs();
     } else {
@@ -39,6 +41,10 @@ export function openReaderDynamicTab({ textId, title, content, text }) {
         }
         if (title) {
             existing.title = title;
+            shouldRerender = true;
+        }
+        if (tags) {
+            existing.tags = safeTags;
             shouldRerender = true;
         }
         if (shouldRerender) {
@@ -76,6 +82,8 @@ function setActiveTab(tabId, { pushHistory }) {
                 detail: {
                     tabId: tab.id,
                     text: tab.content,
+                    tags: tab.tags || [],
+                    title: tab.title,
                     sourceLabel: `Bibliothèque · ${tab.title || 'Sans titre'}`,
                 },
             }));
@@ -98,13 +106,13 @@ function renderDynamicTabs() {
     for (const tab of dynamicTabs.values()) {
         const tabItem = document.createElement('div');
         tabItem.className = 'dynamic-tab-item';
+        tabItem.title = tab.title;
 
         const tabBtn = document.createElement('button');
         tabBtn.type = 'button';
         tabBtn.className = 'tab-link tab-link--dynamic tab-link--reader';
         tabBtn.dataset.dynamicTabId = tab.id;
         tabBtn.textContent = `${tab.icon} ${truncateTabTitle(tab.title)}`;
-        tabBtn.title = tab.title;
         tabBtn.addEventListener('click', () => setActiveTab(tab.id, { pushHistory: true }));
 
         const closeBtn = document.createElement('button');

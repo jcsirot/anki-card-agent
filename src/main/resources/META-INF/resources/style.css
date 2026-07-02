@@ -1128,6 +1128,22 @@ input[type="text"]:disabled {
 }
 
 /* ── Reader ─────────────────────────────────────────────────── */
+.reader-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 12px 0;
+}
+
+.reader-tag {
+  display: inline-block;
+  background: #e8f0fe;
+  color: #1a4db8;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
 .file-input-row {
   display: flex;
   align-items: center;
