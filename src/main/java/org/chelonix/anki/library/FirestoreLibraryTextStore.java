@@ -135,13 +135,12 @@ public class FirestoreLibraryTextStore implements LibraryTextStore {
         );
     }
 
-    @SuppressWarnings("unchecked")
     private List<String> tags(DocumentSnapshot document) {
-        List<?> rawTags = document.get(FIELD_TAGS, List.class);
-        if (rawTags == null) {
+        Object rawTags = document.get(FIELD_TAGS);
+        if (!(rawTags instanceof List<?> rawList)) {
             return List.of();
         }
-        return rawTags.stream().map(String::valueOf).toList();
+        return rawList.stream().map(String::valueOf).toList();
     }
 
     private CollectionReference items(String ownerId) {
