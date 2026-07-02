@@ -1,5 +1,3 @@
-import { initReader } from './reader.js';
-
 let initialized = false;
 
 let loadingEl;
@@ -159,7 +157,7 @@ function renderItem(text) {
             ${tags}
             <div class="library-item-actions">
                 <button class="btn-secondary btn-sm library-open-btn" data-open-id="${escapeHtml(text.id || '')}">
-                    Lire dans le reader
+                    Lire
                 </button>
             </div>
         </article>
@@ -223,14 +221,18 @@ async function openLibraryTextInReader(event) {
             throw new Error('Ce texte est vide.');
         }
 
-        initReader();
-        location.hash = '#reader';
-        document.dispatchEvent(new CustomEvent('reader:open-text', {
-            detail: {
-                text: text.content,
-                sourceLabel: `Bibliothèque · ${text.title || 'Sans titre'}`,
-            },
-        }));
+        const payload = {
+            textId: text.id || textId,
+            title: text.title || 'Sans titre',
+            content: text.content,
+        };
+        if (typeof window.__ankiOpenReaderTab === 'function') {
+            window.__ankiOpenReaderTab(payload);
+        } else {
+            document.dispatchEvent(new CustomEvent('library:open-reader-text', {
+                detail: payload,
+            }));
+        }
         importStatusEl.classList.add('hidden');
     } catch (err) {
         showImportStatus(err.message || 'Impossible d’ouvrir ce texte.', true);

@@ -53,8 +53,8 @@
     <!-- ── Tab navigation ────────────────────────────────────── -->
     <nav class="tab-nav" aria-label="Navigation principale">
       <a href="#card-agent" class="tab-link" data-tab="card-agent">🃏 Card Agent</a>
-      <a href="#reader" class="tab-link" data-tab="reader">📖 Lecteur</a>
       <a href="#library" class="tab-link" data-tab="library">📚 Bibliothèque</a>
+      <div id="dynamic-tabs" class="dynamic-tabs"></div>
     </nav>
 
     <!-- ── Card Agent tab ─────────────────────────────────────── -->
@@ -175,29 +175,9 @@
 
     </div><!-- /#tab-card-agent -->
 
-    <!-- ── Reader tab ─────────────────────────────────────────── -->
+    <!-- ── Reader view (opened via dynamic tabs) ───────────────── -->
     <div id="tab-reader" class="hidden">
-      <header>
-        <h1>📖 Lecteur de texte japonais</h1>
-        <p class="subtitle">Lisez et analysez des textes en japonais</p>
-      </header>
-
-      <section class="input-section" style="margin-top: 24px;">
-        <label class="field-label" for="text-file-input">
-          Fichier texte
-          <span class="hint">Fichier .txt en japonais</span>
-        </label>
-        <div class="file-input-row">
-          <label class="file-input-label" for="text-file-input">
-            <span id="file-name">Choisir un fichier…</span>
-          </label>
-          <input type="file" id="text-file-input" accept=".txt,text/plain" class="file-input-hidden" />
-          <button id="paste-btn" class="btn-secondary">Coller</button>
-          <button id="upload-btn" class="btn-primary" disabled>Analyser</button>
-        </div>
-      </section>
-
-      <section id="reader-result" class="input-section hidden" style="margin-top: 16px;">
+      <section id="reader-result" class="input-section hidden" style="margin-top: 24px;">
 
         <!-- ── Settings toolbar ──────────────────────────────── -->
         <div class="reader-toolbar">

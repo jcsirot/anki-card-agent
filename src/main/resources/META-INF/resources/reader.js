@@ -6,80 +6,50 @@ export function initReader() {
     }
     readerInitialized = true;
 
-    const fileInput      = document.getElementById('text-file-input');
-    const fileNameLabel  = document.getElementById('file-name');
-    const pasteBtn       = document.getElementById('paste-btn');
-    const uploadBtn      = document.getElementById('upload-btn');
-    const resultSection  = document.getElementById('reader-result');
-    const readerContent  = document.getElementById('reader-content');
-    const readerInner    = document.getElementById('reader-inner');
-    const writingModeBtn  = document.getElementById('writing-mode-toggle');
-    const pagination      = document.getElementById('reader-pagination');
-    const prevBtn         = document.getElementById('reader-prev');
-    const nextBtn         = document.getElementById('reader-next');
-    const pageInfo        = document.getElementById('reader-page-info');
-    const settingsBtn     = document.getElementById('reader-settings-btn');
-    const settingsDrawer  = document.getElementById('reader-settings-drawer');
-    const fontSizeInput   = document.getElementById('reader-font-size');
-    const fontSizeValue   = document.getElementById('reader-font-size-value');
-    const fontFamilyInput  = document.getElementById('reader-font-family');
-    const furiganaToggle   = document.getElementById('furigana-toggle');
+    const resultSection = document.getElementById('reader-result');
+    const readerContent = document.getElementById('reader-content');
+    const readerInner = document.getElementById('reader-inner');
+    const writingModeBtn = document.getElementById('writing-mode-toggle');
+    const pagination = document.getElementById('reader-pagination');
+    const prevBtn = document.getElementById('reader-prev');
+    const nextBtn = document.getElementById('reader-next');
+    const pageInfo = document.getElementById('reader-page-info');
+    const settingsBtn = document.getElementById('reader-settings-btn');
+    const settingsDrawer = document.getElementById('reader-settings-drawer');
+    const fontSizeInput = document.getElementById('reader-font-size');
+    const fontSizeValue = document.getElementById('reader-font-size-value');
+    const fontFamilyInput = document.getElementById('reader-font-family');
+    const furiganaToggle = document.getElementById('furigana-toggle');
 
+    const readerStateByTab = new Map();
+    const FONTS = {
+        gothic: '"Hiragino Sans", "Noto Sans JP", sans-serif',
+        mincho: '"Yu Mincho", "游明朝", "Noto Serif JP", serif',
+    };
+
+    let activeTabId = null;
+    let currentDoc = null;
     let currentPage = 0;
-    let totalPages  = 1;
-    let isVertical  = false;
-    let importedText = '';
+    let totalPages = 1;
+    let isVertical = false;
 
-    // ── File selection ────────────────────────────────────────
-    fileInput.addEventListener('change', () => {
-        const file = fileInput.files[0];
-        importedText = '';
-        fileNameLabel.textContent = file ? file.name : 'Choisir un fichier…';
-        uploadBtn.disabled = !file;
-    });
+    // ── Reader tab activation ──────────────────────────────────
+    document.addEventListener('reader:activate-tab', async event => {
+        const tabId = event?.detail?.tabId;
+        if (!tabId) return;
 
-    pasteBtn.addEventListener('click', async () => {
-        if (!navigator.clipboard || !navigator.clipboard.readText) {
-            showError("Le navigateur n'autorise pas la lecture du presse-papiers.");
+        activeTabId = tabId;
+        const cached = readerStateByTab.get(tabId);
+        if (cached?.doc) {
+            restoreState(cached);
             return;
         }
 
-        pasteBtn.disabled = true;
-        const initialLabel = pasteBtn.textContent;
-        pasteBtn.textContent = '⏳ Import…';
-
-        try {
-            const text = await navigator.clipboard.readText();
-            if (!text || text.trim().length === 0) {
-                throw new Error('Le presse-papiers est vide.');
-            }
-
-            importedText = text;
-            fileInput.value = '';
-            fileNameLabel.textContent = `Presse-papiers (${text.length} caractères)`;
-            uploadBtn.disabled = false;
-        } catch (err) {
-            showError(err.message);
-        } finally {
-            pasteBtn.disabled = false;
-            pasteBtn.textContent = initialLabel;
-        }
-    });
-
-    // ── Upload & analyse ──────────────────────────────────────
-    uploadBtn.addEventListener('click', async () => {
-        const file = fileInput.files[0];
-        const text = importedText || (file ? await file.text() : '');
-        if (!text) return;
-        await analyzeText(text);
-    });
-
-    document.addEventListener('reader:open-text', async event => {
         const text = event?.detail?.text;
-        if (!text) return;
-        importedText = '';
-        fileInput.value = '';
-        fileNameLabel.textContent = event?.detail?.sourceLabel || 'Bibliothèque';
+        if (!text) {
+            showError('Le texte est vide.');
+            return;
+        }
         await analyzeText(text);
     });
 
@@ -88,82 +58,46 @@ export function initReader() {
         const open = settingsDrawer.classList.toggle('reader-settings-drawer--open');
         settingsBtn.setAttribute('aria-expanded', open);
         settingsDrawer.setAttribute('aria-hidden', !open);
+        persistState();
     });
 
     // Font size
     fontSizeInput.addEventListener('input', () => {
-        const val = `${parseFloat(fontSizeInput.value).toFixed(1)}rem`;
-        readerContent.style.fontSize = val;
-        fontSizeValue.textContent = val;
+        applyFontSize(parseFloat(fontSizeInput.value));
+        persistState();
     });
 
     // Font family
-    const FONTS = {
-        gothic: '"Hiragino Sans", "Noto Sans JP", sans-serif',
-        mincho: '"Yu Mincho", "游明朝", "Noto Serif JP", serif',
-    };
     fontFamilyInput.addEventListener('change', () => {
-        readerContent.style.fontFamily = FONTS[fontFamilyInput.value] ?? '';
+        applyFontFamily(fontFamilyInput.value);
+        persistState();
     });
 
-    // ── Furigana toggle ───────────────────────────────────────
+    // Furigana toggle
     furiganaToggle.addEventListener('change', () => {
         readerContent.classList.toggle('reader-content--no-furigana', !furiganaToggle.checked);
+        persistState();
     });
 
-    // ── Vertical / horizontal toggle ──────────────────────────
+    // Vertical/horizontal toggle
     writingModeBtn.addEventListener('change', () => {
-        isVertical = writingModeBtn.checked;
-        readerContent.classList.toggle('reader-content--vertical', isVertical);
-
-        if (isVertical) {
-            pagination.classList.remove('hidden');
-            resetPagination();
-        } else {
-            pagination.classList.add('hidden');
-            readerInner.style.transform = '';
-        }
+        setVerticalMode(writingModeBtn.checked, 0);
     });
 
-    // ── Pagination ────────────────────────────────────────────
+    // Pagination
     prevBtn.addEventListener('click', () => goToPage(currentPage - 1));
     nextBtn.addEventListener('click', () => goToPage(currentPage + 1));
 
-    function resetPagination() {
-        currentPage = 0;
-        // Measure after layout settles
-        requestAnimationFrame(() => {
-            const containerW = readerContent.clientWidth;
-            const contentW   = readerInner.scrollWidth;
-            totalPages = Math.max(1, Math.ceil(contentW / containerW));
-            applyPage();
-        });
-    }
-
-    function goToPage(page) {
-        currentPage = Math.max(0, Math.min(page, totalPages - 1));
-        applyPage();
-    }
-
-    function applyPage() {
-        const containerW = readerContent.clientWidth;
-        // Vertical-rl columns grow leftward; translateX positive = shift right = next page
-        readerInner.style.transform = `translateX(${currentPage * containerW}px)`;
-        pageInfo.textContent = `${currentPage + 1} / ${totalPages}`;
-        prevBtn.disabled = currentPage === 0;
-        nextBtn.disabled = currentPage === totalPages - 1;
-    }
-
-    // ── Keyboard navigation ───────────────────────────────────
+    // Keyboard navigation
     document.addEventListener('keydown', e => {
         if (!isVertical || resultSection.classList.contains('hidden')) return;
-        if (e.key === 'ArrowLeft')  goToPage(currentPage + 1); // left = next page in vertical-rl
+        if (e.key === 'ArrowLeft') goToPage(currentPage + 1);
         if (e.key === 'ArrowRight') goToPage(currentPage - 1);
     });
 
-    // ── Dictionary popup ──────────────────────────────────────
-    const dictPopup   = document.getElementById('dict-popup');
-    const dictWord    = document.getElementById('dict-word');
+    // Dictionary popup
+    const dictPopup = document.getElementById('dict-popup');
+    const dictWord = document.getElementById('dict-word');
     const dictEntries = document.getElementById('dict-entries');
 
     readerInner.addEventListener('click', async e => {
@@ -172,7 +106,7 @@ export function initReader() {
         e.stopPropagation();
 
         const baseForm = token.dataset.baseForm;
-        const word    = (!baseForm || baseForm === '*') ? token.dataset.surface : baseForm;
+        const word = (!baseForm || baseForm === '*') ? token.dataset.surface : baseForm;
         const reading = token.dataset.reading ?? '';
         if (!word) return;
 
@@ -198,26 +132,23 @@ export function initReader() {
         dictPopup.classList.remove('hidden');
 
         const tokenRect = anchor.getBoundingClientRect();
-        const popupW    = dictPopup.offsetWidth;
-        const popupH    = dictPopup.offsetHeight;
-        const margin    = 8;
+        const popupW = dictPopup.offsetWidth;
+        const popupH = dictPopup.offsetHeight;
+        const margin = 8;
 
-        // Prefer below the token, fallback above
-        let top  = tokenRect.bottom + window.scrollY + margin;
-        let left = tokenRect.left   + window.scrollX;
+        let top = tokenRect.bottom + window.scrollY + margin;
+        let left = tokenRect.left + window.scrollX;
 
         if (top + popupH > window.scrollY + window.innerHeight) {
             top = tokenRect.top + window.scrollY - popupH - margin;
         }
-        // Keep within viewport horizontally
         left = Math.min(left, window.scrollX + window.innerWidth - popupW - margin);
         left = Math.max(left, window.scrollX + margin);
 
-        dictPopup.style.top  = `${top}px`;
+        dictPopup.style.top = `${top}px`;
         dictPopup.style.left = `${left}px`;
     }
 
-    // Close popup on outside click
     document.addEventListener('click', () => {
         dictPopup.classList.add('hidden');
         document.querySelectorAll('.reader-token--active').forEach(el => el.classList.remove('reader-token--active'));
@@ -229,7 +160,6 @@ export function initReader() {
             dictEntries.innerHTML = `<p class="dict-empty">Aucun résultat pour « ${escapeHtml(word)} ».</p>`;
             return;
         }
-        // If results come from a reading fallback, surface the kanji form in the title
         const uniqueWords = [...new Set(entries.map(e => e.word))];
         if (uniqueWords.length === 1 && uniqueWords[0] !== word) {
             dictWord.textContent = uniqueWords[0];
@@ -244,7 +174,97 @@ export function initReader() {
             </div>`).join('');
     }
 
-    // ── Rendering ─────────────────────────────────────────────
+    function restoreState(state) {
+        currentDoc = state.doc;
+        renderDocument(currentDoc);
+        resultSection.classList.remove('hidden');
+
+        applyFontSize(state.fontSize ?? 1.1);
+        applyFontFamily(state.fontFamily ?? 'gothic');
+
+        furiganaToggle.checked = state.furiganaEnabled ?? true;
+        readerContent.classList.toggle('reader-content--no-furigana', !furiganaToggle.checked);
+
+        const open = state.settingsOpen ?? false;
+        settingsDrawer.classList.toggle('reader-settings-drawer--open', open);
+        settingsBtn.setAttribute('aria-expanded', open);
+        settingsDrawer.setAttribute('aria-hidden', !open);
+
+        setVerticalMode(state.isVertical ?? false, state.currentPage ?? 0, false);
+    }
+
+    function persistState() {
+        if (!activeTabId || !currentDoc) return;
+        readerStateByTab.set(activeTabId, {
+            doc: currentDoc,
+            isVertical,
+            currentPage,
+            totalPages,
+            fontSize: parseFloat(fontSizeInput.value),
+            fontFamily: fontFamilyInput.value,
+            furiganaEnabled: furiganaToggle.checked,
+            settingsOpen: settingsDrawer.classList.contains('reader-settings-drawer--open'),
+        });
+    }
+
+    function applyFontSize(size) {
+        const value = Number.isFinite(size) ? Math.min(2.0, Math.max(0.8, size)) : 1.1;
+        fontSizeInput.value = value.toFixed(1);
+        const cssValue = `${value.toFixed(1)}rem`;
+        readerContent.style.fontSize = cssValue;
+        fontSizeValue.textContent = cssValue;
+    }
+
+    function applyFontFamily(key) {
+        const value = FONTS[key] ? key : 'gothic';
+        fontFamilyInput.value = value;
+        readerContent.style.fontFamily = FONTS[value];
+    }
+
+    function setVerticalMode(vertical, desiredPage = 0, shouldPersist = true) {
+        isVertical = Boolean(vertical);
+        writingModeBtn.checked = isVertical;
+        readerContent.classList.toggle('reader-content--vertical', isVertical);
+
+        if (isVertical) {
+            pagination.classList.remove('hidden');
+            resetPagination(desiredPage, shouldPersist);
+            return;
+        }
+
+        pagination.classList.add('hidden');
+        readerInner.style.transform = '';
+        currentPage = 0;
+        totalPages = 1;
+        pageInfo.textContent = '';
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        if (shouldPersist) persistState();
+    }
+
+    function resetPagination(desiredPage = 0, shouldPersist = true) {
+        requestAnimationFrame(() => {
+            const containerW = readerContent.clientWidth;
+            const contentW = readerInner.scrollWidth;
+            totalPages = Math.max(1, Math.ceil(contentW / Math.max(1, containerW)));
+            goToPage(desiredPage, shouldPersist);
+        });
+    }
+
+    function goToPage(page, shouldPersist = true) {
+        currentPage = Math.max(0, Math.min(page, totalPages - 1));
+        applyPage();
+        if (shouldPersist) persistState();
+    }
+
+    function applyPage() {
+        const containerW = readerContent.clientWidth;
+        readerInner.style.transform = `translateX(${currentPage * containerW}px)`;
+        pageInfo.textContent = `${currentPage + 1} / ${totalPages}`;
+        prevBtn.disabled = currentPage === 0;
+        nextBtn.disabled = currentPage === totalPages - 1;
+    }
+
     function renderDocument(doc) {
         readerInner.innerHTML = doc.paragraphs
             .map(para => `<p class="reader-paragraph">${para.sentences.map(renderSentence).join('')}</p>`)
@@ -270,8 +290,6 @@ export function initReader() {
     }
 
     async function analyzeText(text) {
-        uploadBtn.disabled = true;
-        uploadBtn.textContent = '⏳ Analyse…';
         resultSection.classList.add('hidden');
 
         try {
@@ -287,14 +305,13 @@ export function initReader() {
             if (!analyzeRes.ok) throw new Error('Analysis failed');
             const doc = await analyzeRes.json();
 
+            currentDoc = doc;
             renderDocument(doc);
             resultSection.classList.remove('hidden');
-            if (isVertical) resetPagination();
+            setVerticalMode(writingModeBtn.checked, 0, false);
+            persistState();
         } catch (err) {
             showError(err.message);
-        } finally {
-            uploadBtn.disabled = !(fileInput.files[0] || importedText);
-            uploadBtn.textContent = 'Analyser';
         }
     }
 }
@@ -304,5 +321,8 @@ function hasKanji(text) {
 }
 
 function escapeHtml(text) {
-    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
 }
