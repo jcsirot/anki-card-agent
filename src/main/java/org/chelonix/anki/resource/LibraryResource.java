@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
@@ -38,6 +39,7 @@ public class LibraryResource {
 
     record CreateLibraryTextRequest(String title, List<String> tags, String content, String contentType) {}
     record LibraryTextSummary(String id, String title, List<String> tags, Instant createdAt) {}
+    record LibraryTextDetails(String id, String title, List<String> tags, String content, String contentType, Instant createdAt) {}
     record ErrorResponse(String error) {}
 
     @Inject
@@ -52,6 +54,19 @@ public class LibraryResource {
         return store.get().listByOwner(ownerId()).stream()
                 .map(this::toSummary)
                 .toList();
+    }
+
+    @GET
+    @Path("/{id}")
+    @Operation(summary = "Get one text from current user's library")
+    public LibraryTextDetails getText(@PathParam("id") String id) {
+        return store.get().getByOwnerAndId(ownerId(), id)
+                .map(this::toDetails)
+                .orElseThrow(() -> new WebApplicationException(
+                        Response.status(Response.Status.NOT_FOUND)
+                                .entity(new ErrorResponse("Texte introuvable."))
+                                .build()
+                ));
     }
 
     @POST
@@ -76,6 +91,17 @@ public class LibraryResource {
 
     private LibraryTextSummary toSummary(LibraryText text) {
         return new LibraryTextSummary(text.id(), text.title(), text.tags(), text.createdAt());
+    }
+
+    private LibraryTextDetails toDetails(LibraryText text) {
+        return new LibraryTextDetails(
+                text.id(),
+                text.title(),
+                text.tags(),
+                text.content(),
+                text.contentType(),
+                text.createdAt()
+        );
     }
 
     private void validateRequest(CreateLibraryTextRequest request, String ownerId) {

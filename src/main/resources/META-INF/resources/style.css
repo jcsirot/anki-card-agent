@@ -1154,6 +1154,10 @@ input[type="text"]:disabled {
   margin-bottom: 10px;
 }
 
+.library-item-actions {
+  margin-top: 12px;
+}
+
 .library-item-tags {
   display: flex;
   flex-wrap: wrap;

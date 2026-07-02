@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -67,6 +68,15 @@ public class FileLibraryTextStore implements LibraryTextStore {
     @Override
     public long countByOwner(String ownerId) {
         return listByOwner(ownerId).size();
+    }
+
+    @Override
+    public Optional<LibraryText> getByOwnerAndId(String ownerId, String textId) {
+        Path file = resolveFile(ownerId, textId);
+        if (!Files.exists(file)) {
+            return Optional.empty();
+        }
+        return Optional.of(readLibraryText(file));
     }
 
     @Override

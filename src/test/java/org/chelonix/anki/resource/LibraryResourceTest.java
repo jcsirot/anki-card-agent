@@ -182,6 +182,47 @@ class LibraryResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void getText_returnsDetailsForCurrentUser() {
+        String alice = FileUserConfigStore.userIdFromEmail("alice@example.com");
+        var created = store.get().create(alice, new NewLibraryText("Alice detail", List.of("t1"), "contenu", "text/plain"));
+
+        given()
+        .when()
+            .get("/api/library/texts/" + created.id())
+        .then()
+            .statusCode(200)
+            .body("id", is(created.id()))
+            .body("title", is("Alice detail"))
+            .body("content", is("contenu"));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void getText_returnsNotFoundForAnotherUsersText() {
+        String bob = FileUserConfigStore.userIdFromEmail("bob@example.com");
+        var bobText = store.get().create(bob, new NewLibraryText("Bob secret", List.of("x"), "private", "text/plain"));
+
+        given()
+        .when()
+            .get("/api/library/texts/" + bobText.id())
+        .then()
+            .statusCode(404)
+            .body("error", is("Texte introuvable."));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void getText_returnsNotFoundWhenMissing() {
+        given()
+        .when()
+            .get("/api/library/texts/does-not-exist")
+        .then()
+            .statusCode(404)
+            .body("error", is("Texte introuvable."));
+    }
+
+    @Test
     void listTexts_requiresAuthentication() {
         given()
         .when()
@@ -204,6 +245,15 @@ class LibraryResourceTest {
                     """)
         .when()
             .post("/api/library/texts")
+        .then()
+            .statusCode(401);
+    }
+
+    @Test
+    void getText_requiresAuthentication() {
+        given()
+        .when()
+            .get("/api/library/texts/any-id")
         .then()
             .statusCode(401);
     }

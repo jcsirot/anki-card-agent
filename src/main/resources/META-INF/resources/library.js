@@ -1,3 +1,5 @@
+import { initReader } from './reader.js';
+
 let initialized = false;
 
 let loadingEl;
@@ -32,6 +34,7 @@ export function initLibrary() {
 
     fileInputEl.addEventListener('change', onFileSelected);
     importBtnEl.addEventListener('click', importSelectedFile);
+    listEl.addEventListener('click', openLibraryTextInReader);
 
     initialized = true;
 }
@@ -154,6 +157,11 @@ function renderItem(text) {
             <h3 class="library-item-title">${title}</h3>
             <div class="library-item-meta">Ajouté le ${date}</div>
             ${tags}
+            <div class="library-item-actions">
+                <button class="btn-secondary btn-sm library-open-btn" data-open-id="${escapeHtml(text.id || '')}">
+                    Lire dans le reader
+                </button>
+            </div>
         </article>
     `;
 }
@@ -191,6 +199,45 @@ function showImportStatus(message, isError) {
     importStatusEl.textContent = isError ? `Erreur : ${message}` : message;
     importStatusEl.classList.toggle('library-status--error', isError);
     importStatusEl.classList.remove('hidden');
+}
+
+async function openLibraryTextInReader(event) {
+    const openBtn = event.target.closest('[data-open-id]');
+    if (!openBtn) return;
+
+    const textId = openBtn.dataset.openId;
+    if (!textId) return;
+
+    const initialLabel = openBtn.textContent;
+    openBtn.disabled = true;
+    openBtn.textContent = '⏳ Ouverture…';
+    showImportStatus('Ouverture du texte…', false);
+
+    try {
+        const res = await fetch(`/api/library/texts/${encodeURIComponent(textId)}`);
+        if (!res.ok) {
+            throw new Error(await extractErrorMessage(res, 'Impossible d’ouvrir ce texte.'));
+        }
+        const text = await res.json();
+        if (!text?.content) {
+            throw new Error('Ce texte est vide.');
+        }
+
+        initReader();
+        location.hash = '#reader';
+        document.dispatchEvent(new CustomEvent('reader:open-text', {
+            detail: {
+                text: text.content,
+                sourceLabel: `Bibliothèque · ${text.title || 'Sans titre'}`,
+            },
+        }));
+        importStatusEl.classList.add('hidden');
+    } catch (err) {
+        showImportStatus(err.message || 'Impossible d’ouvrir ce texte.', true);
+    } finally {
+        openBtn.disabled = false;
+        openBtn.textContent = initialLabel;
+    }
 }
 
 async function extractErrorMessage(response, fallback) {

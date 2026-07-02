@@ -1,4 +1,11 @@
+let readerInitialized = false;
+
 export function initReader() {
+    if (readerInitialized) {
+        return;
+    }
+    readerInitialized = true;
+
     const fileInput      = document.getElementById('text-file-input');
     const fileNameLabel  = document.getElementById('file-name');
     const pasteBtn       = document.getElementById('paste-btn');
@@ -64,33 +71,16 @@ export function initReader() {
         const file = fileInput.files[0];
         const text = importedText || (file ? await file.text() : '');
         if (!text) return;
+        await analyzeText(text);
+    });
 
-        uploadBtn.disabled = true;
-        uploadBtn.textContent = '⏳ Analyse…';
-        resultSection.classList.add('hidden');
-
-        try {
-            const uploadRes = await fetch('/api/reader/upload', {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-                body: text,
-            });
-            if (!uploadRes.ok) throw new Error('Upload failed');
-            const { id } = await uploadRes.json();
-
-            const analyzeRes = await fetch(`/api/reader/${id}`);
-            if (!analyzeRes.ok) throw new Error('Analysis failed');
-            const doc = await analyzeRes.json();
-
-            renderDocument(doc);
-            resultSection.classList.remove('hidden');
-            if (isVertical) resetPagination();
-        } catch (err) {
-            showError(err.message);
-        } finally {
-            uploadBtn.disabled = false;
-            uploadBtn.textContent = 'Analyser';
-        }
+    document.addEventListener('reader:open-text', async event => {
+        const text = event?.detail?.text;
+        if (!text) return;
+        importedText = '';
+        fileInput.value = '';
+        fileNameLabel.textContent = event?.detail?.sourceLabel || 'Bibliothèque';
+        await analyzeText(text);
     });
 
     // ── Settings drawer ───────────────────────────────────────
@@ -277,6 +267,35 @@ export function initReader() {
     function showError(message) {
         readerInner.innerHTML = `<p class="error">Erreur : ${message}</p>`;
         resultSection.classList.remove('hidden');
+    }
+
+    async function analyzeText(text) {
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = '⏳ Analyse…';
+        resultSection.classList.add('hidden');
+
+        try {
+            const uploadRes = await fetch('/api/reader/upload', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                body: text,
+            });
+            if (!uploadRes.ok) throw new Error('Upload failed');
+            const { id } = await uploadRes.json();
+
+            const analyzeRes = await fetch(`/api/reader/${id}`);
+            if (!analyzeRes.ok) throw new Error('Analysis failed');
+            const doc = await analyzeRes.json();
+
+            renderDocument(doc);
+            resultSection.classList.remove('hidden');
+            if (isVertical) resetPagination();
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            uploadBtn.disabled = !(fileInput.files[0] || importedText);
+            uploadBtn.textContent = 'Analyser';
+        }
     }
 }
 

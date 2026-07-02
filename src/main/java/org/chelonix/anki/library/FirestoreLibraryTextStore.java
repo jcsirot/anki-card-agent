@@ -14,6 +14,7 @@ import jakarta.inject.Inject;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 
@@ -84,6 +85,23 @@ public class FirestoreLibraryTextStore implements LibraryTextStore {
             throw new RuntimeException("Interrupted while counting library texts for owner: " + ownerId, e);
         } catch (ExecutionException e) {
             throw new RuntimeException("Failed to count library texts for owner: " + ownerId, e.getCause());
+        }
+    }
+
+    @Override
+    public Optional<LibraryText> getByOwnerAndId(String ownerId, String textId) {
+        DocumentReference reference = items(ownerId).document(textId);
+        try {
+            DocumentSnapshot snapshot = reference.get().get();
+            if (!snapshot.exists()) {
+                return Optional.empty();
+            }
+            return Optional.of(toLibraryText(snapshot));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while loading library text: " + textId, e);
+        } catch (ExecutionException e) {
+            throw new RuntimeException("Failed to load library text: " + textId, e.getCause());
         }
     }
 
