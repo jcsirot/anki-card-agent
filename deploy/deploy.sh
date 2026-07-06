@@ -24,6 +24,10 @@ SA_NAME="${SERVICE}-sa"
 SA_EMAIL="${SA_NAME}@${PROJECT}.iam.gserviceaccount.com"
 REPO="${SERVICE}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}/${SERVICE}"
+CLOUD_RUN_MEMORY="${CLOUD_RUN_MEMORY:-2Gi}"
+CLOUD_RUN_CPU="${CLOUD_RUN_CPU:-1}"
+CLOUD_RUN_MAX_INSTANCES="${CLOUD_RUN_MAX_INSTANCES:-1}"
+CLOUD_RUN_CONCURRENCY="${CLOUD_RUN_CONCURRENCY:-10}"
 
 # Validate required secrets upfront
 : "${GEMINI_API_KEY:?Set GEMINI_API_KEY}"
@@ -138,11 +142,11 @@ GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
 GOOGLE_CLIENT_ID=${SERVICE}-google-client-id:latest,\
 GOOGLE_CLIENT_SECRET=${SERVICE}-google-client-secret:latest,\
 ANKI_ALLOWED_EMAILS=${SERVICE}-anki-allowed-emails:latest" \
-  --memory=1Gi \
-  --cpu=1 \
+  --memory="${CLOUD_RUN_MEMORY}" \
+  --cpu="${CLOUD_RUN_CPU}" \
   --min-instances=0 \
-  --max-instances=5 \
-  --concurrency=10 \
+  --max-instances="${CLOUD_RUN_MAX_INSTANCES}" \
+  --concurrency="${CLOUD_RUN_CONCURRENCY}" \
   --timeout=60 \
   --project "$PROJECT" \
   --quiet

@@ -35,6 +35,8 @@ Backed by Google Gemini AI — deployed on Google Cloud Run at [anki.chelonix.or
 - **Direct send to Anki** from the browser via AnkiConnect
 - **Google authentication** — only allowlisted email addresses can access the app
 - **User config** persisted per user (deck name) — file-based locally, Firestore in production
+- **Personal text library** persisted per user (file locally, Firestore in production)
+- **Dynamic reader tabs** — open multiple library texts, each in its own closable tab
 - **Progressive web UI** served by Quarkus
 
 ---
@@ -54,11 +56,15 @@ flowchart TD
         GDR["GrammarDiagramResource\nPOST /api/grammar/diagram"]
         NPR["NotePayloadResource\nPOST /api/anki/note-payload\nGET /api/anki/config"]
         UCR["UserConfigResource\nGET/PUT /api/user/config"]
+        LR["LibraryResource\nGET/POST /api/library/texts\nGET /api/library/texts/{id}"]
+        RR["ReaderResource\nPOST /api/reader/upload\nGET /api/reader/page"]
         MA["MorphologicalAnalyzer\n(Kuromoji)"]
         AI["AnkiCardAiService"]
         GDA["GrammarDiagramAiService"]
+        JMD["JMDictService"]
         NM["AnkiNoteMapper"]
         UCS["UserConfigStore\n(file or Firestore)"]
+        LTS["LibraryTextStore\n(file or Firestore)"]
     end
 
     Gemini["Google Gemini API"]
@@ -74,11 +80,16 @@ flowchart TD
     GDA -->|"LLM call"| Gemini
     UI -->|"3. furigana (ruby)"| AR
     UI -->|"4. note-payload"| NPR
+    UI -->|"library CRUD + open text"| LR
+    UI -->|"reader pagination"| RR
     NPR --> NM
     NPR --> MA
     NPR --> UCS
+    RR --> JMD
+    LR --> LTS
     UCR --> UCS
     UCS -.->|prod profile| Firestore
+    LTS -.->|prod profile| Firestore
     AnkiJS -->|"5. addNote (direct)"| AnkiConnect
 ```
 
@@ -90,10 +101,13 @@ All packages are under `org.chelonix.anki`.
 |---|---|
 | `agent` | `AnkiCardAiService` — card generation prompts; `GrammarDiagramAiService` — jp-* HTML diagram generation |
 | `card` | Domain model: `AnkiCard`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `GrammarDiagramResource`, `UserConfigResource` |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `GrammarDiagramResource`, `UserConfigResource`, `LibraryResource` |
 | `anki` | AnkiConnect client + `AnkiCard → Anki fields` mapping + `AnkiFields` constants |
 | `analysis` | `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
 | `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
+| `library` | `LibraryTextStore` interface + `FileLibraryTextStore` and `FirestoreLibraryTextStore` |
+| `reader` | Reader API (`ReaderResource`) and text paging (`TextStore`) |
+| `dictionary` | `DictionaryResource`, `JMDictService`, `DictionaryEntry` |
 
 ### Frontend
 
@@ -101,9 +115,12 @@ Files located in `src/main/resources/META-INF/resources/`.
 
 | File | Role |
 |---|---|
-| `index.html` | Page structure |
+| `anki.html` | Main page structure |
 | `style.css` | Styles |
-| `app.js` | UI logic — analysis, generation, inline editing, rendering |
+| `app.js` | Card generation UI logic — analysis, generation, inline editing, rendering |
+| `tabs.js` | Fixed + dynamic tab management |
+| `library.js` | Library UI (list, import, open in reader) |
+| `reader.js` | Reader UI (analysis cache, settings, pagination, per-tab state) |
 | `anki.js` | Dedicated module for sending notes to AnkiConnect (called from the browser) |
 | `config-page.js` | Config page logic (deck name, template update) |
 
@@ -153,6 +170,7 @@ Key properties in `application.properties`:
 | `anki.deck-name` | `Default` | Default Anki deck |
 | `anki.note-type` | `Anki Agent` | Anki note type name |
 | `anki.user-config.backend` | `file` | Storage backend: `file` or `firestore` |
+| `anki.library.backend` | `file` | Library storage backend: `file` or `firestore` |
 
 ### AnkiConnect CORS
 
@@ -249,6 +267,18 @@ The script:
 5. Builds the Docker image (Maven runs locally, Docker only packages)
 6. Pushes to Artifact Registry and deploys to Cloud Run
 7. Prints the service URL
+
+Cloud Run runtime can be overridden at deploy time:
+
+```bash
+CLOUD_RUN_MEMORY=2Gi \
+CLOUD_RUN_CPU=1 \
+CLOUD_RUN_MAX_INSTANCES=5 \
+CLOUD_RUN_CONCURRENCY=10 \
+bash deploy/deploy.sh
+```
+
+The container also sets JVM RAM percentages (`JAVA_TOOL_OPTIONS`) so heap scales with Cloud Run memory.
 
 ### Custom domain (anki.chelonix.org)
 

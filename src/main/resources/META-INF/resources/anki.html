@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anki Card Agent</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Auth bar: shown when authenticated -->
+  <div id="auth-bar" class="auth-bar hidden">
+    <span id="user-email" class="auth-email"></span>
+    <button id="config-btn" class="auth-bar-icon-btn" title="Configuration" aria-label="Configuration">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+    <a href="/logout" class="btn-secondary btn-sm">Se déconnecter</a>
+  </div>
+
+  <!-- Modal: Anki note type missing -->
+  <div id="anki-model-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="anki-model-modal-title">
+    <div class="modal">
+      <h2 id="anki-model-modal-title">⚙️ Configuration Anki requise</h2>
+      <p>Le type de note <strong id="anki-model-name"></strong> n'existe pas encore dans Anki.<br>
+         Créez-le maintenant pour pouvoir ajouter des cartes.</p>
+      <div id="anki-model-modal-error" class="modal-error hidden"></div>
+      <div class="modal-actions">
+        <button id="anki-model-later-btn" class="btn-secondary">Plus tard</button>
+        <button id="anki-model-create-btn" class="btn-primary">Créer le type de note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Anki templates outdated -->
+  <div id="anki-templates-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="anki-templates-modal-title">
+    <div class="modal">
+      <h2 id="anki-templates-modal-title">🔄 Mise à jour des templates</h2>
+      <p>Les templates du type de note <strong id="anki-templates-model-name"></strong> ont été mis à jour.<br>
+         Appliquez la mise à jour pour bénéficier des dernières améliorations.</p>
+      <div id="anki-templates-modal-error" class="modal-error hidden"></div>
+      <div class="modal-actions">
+        <button id="anki-templates-later-btn" class="btn-secondary">Plus tard</button>
+        <button id="anki-templates-update-btn" class="btn-primary">Mettre à jour</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-content" class="hidden">
+  <div class="container">
+
+    <!-- ── Tab navigation ────────────────────────────────────── -->
+    <nav class="tab-nav" aria-label="Navigation principale">
+      <a href="#card-agent" class="tab-link" data-tab="card-agent">🃏 Card Agent</a>
+      <a href="#library" class="tab-link" data-tab="library">📚 Bibliothèque</a>
+      <div id="dynamic-tabs" class="dynamic-tabs"></div>
+    </nav>
+
+    <!-- ── Card Agent tab ─────────────────────────────────────── -->
+    <div id="tab-card-agent">
+
+      <!-- Config page -->
+      <div id="config-page" class="hidden">
+        <header class="config-header">
+          <h1>⚙️ Configuration</h1>
+          <button id="config-close-btn" class="config-close-btn" title="Fermer sans sauvegarder" aria-label="Fermer">✕</button>
+        </header>
+        <main class="config-main">
+          <section class="config-section">
+            <h2>Anki</h2>
+            <div class="form-group">
+              <label for="config-deck-name">Nom du deck</label>
+              <input type="text" id="config-deck-name" class="form-control" placeholder="Default" autocomplete="off" />
+              <small class="form-hint">Le deck dans lequel les nouvelles cartes seront ajoutées.</small>
+            </div>
+            <div class="form-group">
+              <label>Type de note</label>
+              <div>
+                <button id="config-create-model-btn" class="btn-model-setup" disabled>⏳ Vérification…</button>
+              </div>
+              <small class="form-hint">Crée le type de note <strong id="config-model-name"></strong> dans Anki.</small>
+            </div>
+            <div class="form-group">
+              <label>Templates du type de note</label>
+              <div>
+                <button id="config-update-templates-btn" class="btn-model-setup" disabled>⏳ Vérification…</button>
+              </div>
+              <small class="form-hint">Met à jour les templates HTML/CSS du type de note si une nouvelle version est disponible.</small>
+            </div>
+          </section>
+        </main>
+        <footer class="config-footer">
+          <button id="config-save-btn" class="btn-primary">💾 Sauvegarder</button>
+        </footer>
+      </div>
+
+      <!-- Main card agent page -->
+      <div id="main-page">
+        <header>
+          <h1>🃏 Anki Card Agent</h1>
+          <p class="subtitle">Génère des cartes Anki pour apprendre le japonais</p>
+        </header>
+
+        <main>
+          <section class="input-section">
+            <label for="sentence" class="field-label">
+              Phrase d'exemple
+              <span class="hint">Une phrase en japonais à analyser</span>
+            </label>
+
+            <textarea
+              id="sentence"
+              placeholder="例：週末に映画を見ることがある。"
+              rows="3"
+              autofocus
+            ></textarea>
+
+            <!-- Replaces the textarea after analysis: tokens displayed inline -->
+            <div id="sentence-display" class="sentence-display hidden"></div>
+
+            <div class="btn-row">
+              <button id="analyze-btn" class="btn-primary" disabled>Analyser</button>
+              <button id="reset-btn" class="btn-secondary hidden">Modifier</button>
+            </div>
+          </section>
+
+          <section id="grammar-section" class="input-section hidden" style="margin-top: 16px;">
+            <div class="field-label">
+              Point de grammaire
+            </div>
+            <label class="checkbox-label">
+              <input type="checkbox" id="no-grammar-check" />
+              Pas de point de grammaire dans cette phrase
+            </label>
+            <input
+              type="text"
+              id="grammar-point"
+              placeholder="ex : 〜ことがある"
+            />
+          </section>
+
+          <section id="vocab-section" class="input-section hidden" style="margin-top: 16px;">
+            <div class="field-label">
+              Vocabulaire
+              <span class="hint">Double-cliquez sur un mot de la phrase, ou saisissez-le manuellement</span>
+            </div>
+
+            <ul id="vocab-list" class="vocab-list"></ul>
+
+            <div class="vocab-input-row">
+              <input
+                type="text"
+                id="vocab-input"
+                placeholder="Ajouter un mot…"
+                autocomplete="off"
+              />
+              <button id="vocab-add-btn" class="btn-icon" title="Ajouter">Ajouter</button>
+            </div>
+
+            <div class="btn-row" style="margin-top: 8px;">
+              <button id="generate-btn" class="btn-generate"><span class="btn-spinner"></span><span class="btn-label">✦ Générer la carte</span></button>
+            </div>
+          </section>
+
+          <section id="result-section" class="input-section hidden" style="margin-top: 16px;">
+            <div id="result-content"></div>
+            <div class="btn-row" style="margin-top: 16px;">
+              <button id="send-anki-btn" class="btn-generate">🗂 Envoyer à Anki</button>
+              <button id="new-card-btn" class="btn-secondary hidden">＋ Nouvelle carte</button>
+            </div>
+          </section>
+        </main>
+      </div><!-- /#main-page -->
+
+    </div><!-- /#tab-card-agent -->
+
+    <!-- ── Reader view (opened via dynamic tabs) ───────────────── -->
+    <div id="tab-reader" class="hidden">
+      <section id="reader-result" class="input-section hidden" style="margin-top: 24px;">
+
+        <!-- ── Settings toolbar ──────────────────────────────── -->
+        <div class="reader-toolbar">
+          <button id="reader-settings-btn" class="btn-secondary btn-sm" aria-expanded="false" aria-controls="reader-settings-drawer">
+            ⚙ Paramètres
+          </button>
+        </div>
+
+        <!-- ── Settings drawer ───────────────────────────────── -->
+        <div id="reader-settings-drawer" class="reader-settings-drawer" aria-hidden="true">
+          <div class="reader-settings-inner">
+
+            <div class="reader-setting-row">
+              <label for="reader-font-size" class="reader-setting-label">Taille du texte</label>
+              <div class="reader-setting-control">
+                <span class="reader-font-size-value" id="reader-font-size-value">1.1rem</span>
+                <input type="range" id="reader-font-size" min="0.8" max="2.0" step="0.1" value="1.1" />
+              </div>
+            </div>
+
+            <div class="reader-setting-row">
+              <label for="reader-font-family" class="reader-setting-label">Police</label>
+              <div class="reader-setting-control">
+                <select id="reader-font-family" class="form-control">
+                  <option value="gothic">Gothique (ゴシック体)</option>
+                  <option value="mincho">Mincho (明朝体)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="reader-setting-row">
+              <label class="reader-setting-label" for="writing-mode-toggle">Lecture verticale</label>
+              <div class="reader-setting-control">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="writing-mode-toggle" />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="reader-setting-row">
+              <label class="reader-setting-label" for="furigana-toggle">Furigana</label>
+              <div class="reader-setting-control">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="furigana-toggle" checked />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div id="reader-content" class="reader-content">
+          <div id="reader-tags" class="reader-tags hidden"></div>
+          <div id="reader-inner" class="reader-inner"></div>
+        </div>
+        <div id="reader-pagination" class="reader-pagination hidden">
+          <button id="reader-next" class="btn-secondary btn-sm" disabled>←</button>
+          <span id="reader-page-info" class="reader-page-info"></span>
+          <button id="reader-prev" class="btn-secondary btn-sm">→</button>
+        </div>
+      </section>
+    </div><!-- /#tab-reader -->
+
+    <!-- ── Library tab ────────────────────────────────────────── -->
+    <div id="tab-library" class="hidden">
+      <header>
+        <h1>📚 Bibliothèque de textes</h1>
+        <p class="subtitle">Retrouvez vos textes importés pour la lecture</p>
+      </header>
+
+      <section class="input-section">
+        <h2 class="library-section-title">Importer un fichier .txt</h2>
+        <div class="library-import-row">
+          <label class="file-input-label" for="library-file-input">
+            <span id="library-file-name">Choisir un fichier .txt…</span>
+          </label>
+          <input type="file" id="library-file-input" accept=".txt,text/plain" class="file-input-hidden" />
+        </div>
+        <div class="library-import-form">
+          <label class="field-label" for="library-title-input">
+            Titre
+          </label>
+          <input type="text" id="library-title-input" placeholder="Titre du texte" autocomplete="off" />
+
+          <label class="field-label" for="library-tags-input">
+            Tags
+            <span class="hint">Séparés par des virgules</span>
+          </label>
+          <input type="text" id="library-tags-input" placeholder="roman, jlpt-n3, presse..." autocomplete="off" />
+
+          <div class="btn-row">
+            <button id="library-import-btn" class="btn-primary" disabled>Importer</button>
+          </div>
+        </div>
+
+        <p id="library-import-status" class="library-status hidden"></p>
+      </section>
+
+      <section class="input-section" style="margin-top: 16px;">
+        <h2 class="library-section-title">Mes textes</h2>
+        <p id="library-loading" class="library-status hidden">⏳ Chargement de la bibliothèque…</p>
+        <p id="library-error" class="library-status library-status--error hidden"></p>
+
+        <div id="library-empty" class="library-empty-state hidden">
+          <h2 class="library-empty-title">Aucun texte pour le moment</h2>
+          <p class="library-empty-text">
+            Votre bibliothèque est vide. Importez un fichier .txt pour commencer.
+          </p>
+        </div>
+
+        <div id="library-list" class="library-list hidden"></div>
+      </section>
+    </div><!-- /#tab-library -->
+
+    </div><!-- /.container -->
+  </div><!-- /#app-content -->
+
+  <script>
+    // Global fetch wrapper: redirects to login page on auth errors (session expiry, 401).
+    // Skips /api/auth/me to avoid interfering with the auth check in auth.js.
+    (function() {
+      const _origFetch = window.fetch.bind(window);
+      window.fetch = async function(...args) {
+        const res = await _origFetch(...args);
+        try {
+          const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url ?? '');
+          if (url.includes('/api/auth/me')) return res;
+          if (res && (res.type === 'opaqueredirect' || res.status === 401)) {
+            window.location.href = '/';
+            return res;
+          }
+        } catch (e) {}
+        return res;
+      };
+    })();
+  </script>
+  <!-- Dictionary popup -->
+  <div id="dict-popup" class="dict-popup hidden" role="dialog" aria-label="Définition">
+    <div id="dict-word" class="dict-word"></div>
+    <div id="dict-entries"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+  <script type="module" src="tabs.js"></script>
+  <div id="build-version" class="build-version"></div>
+</body>
+</html>
