@@ -1262,7 +1262,26 @@ input[type="text"]:disabled {
 }
 
 .library-item-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 12px;
+}
+
+.library-delete-btn {
+  border: 1px solid #f3c5c5;
+  background: #fff5f5;
+  color: #b91c1c;
+  min-width: 42px;
+}
+
+.library-delete-btn:hover {
+  background: #ffe4e6;
+}
+
+.library-delete-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .library-item-tags {
@@ -1284,6 +1303,28 @@ input[type="text"]:disabled {
 .library-item-tags-empty {
   font-size: 0.85rem;
   color: #888;
+}
+
+.library-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 3000;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: #fff;
+  background: #1f2937;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  font-size: 0.9rem;
+  max-width: min(420px, calc(100vw - 32px));
+}
+
+.library-toast--success {
+  background: #166534;
+}
+
+.library-toast--error {
+  background: #b91c1c;
 }
 
 /* ── Settings drawer ────────────────────────────────────────── */

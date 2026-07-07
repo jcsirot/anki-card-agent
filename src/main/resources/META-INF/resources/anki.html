@@ -47,6 +47,20 @@
     </div>
   </div>
 
+  <!-- Modal: library delete confirmation -->
+  <div id="library-delete-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="library-delete-modal-title">
+    <div class="modal">
+      <h2 id="library-delete-modal-title">🗑️ Supprimer le document</h2>
+      <p id="library-delete-modal-message"></p>
+      <div class="modal-actions">
+        <button id="library-delete-cancel-btn" class="btn-secondary">Annuler</button>
+        <button id="library-delete-confirm-btn" class="btn-primary">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="library-toast" class="library-toast hidden" role="status" aria-live="polite"></div>
+
   <div id="app-content" class="hidden">
   <div class="container">
 

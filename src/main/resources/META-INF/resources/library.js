@@ -10,6 +10,13 @@ let titleInputEl;
 let tagsInputEl;
 let importBtnEl;
 let importStatusEl;
+let deleteModalEl;
+let deleteModalMessageEl;
+let deleteCancelBtnEl;
+let deleteConfirmBtnEl;
+let toastEl;
+let pendingDeleteText = null;
+let toastTimerId = null;
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
     dateStyle: 'medium',
@@ -29,10 +36,23 @@ export function initLibrary() {
     tagsInputEl = document.getElementById('library-tags-input');
     importBtnEl = document.getElementById('library-import-btn');
     importStatusEl = document.getElementById('library-import-status');
+    deleteModalEl = document.getElementById('library-delete-modal');
+    deleteModalMessageEl = document.getElementById('library-delete-modal-message');
+    deleteCancelBtnEl = document.getElementById('library-delete-cancel-btn');
+    deleteConfirmBtnEl = document.getElementById('library-delete-confirm-btn');
+    toastEl = document.getElementById('library-toast');
 
     fileInputEl.addEventListener('change', onFileSelected);
     importBtnEl.addEventListener('click', importSelectedFile);
-    listEl.addEventListener('click', openLibraryTextInReader);
+    listEl.addEventListener('click', onLibraryListClick);
+    deleteCancelBtnEl.addEventListener('click', closeDeleteModal);
+    deleteConfirmBtnEl.addEventListener('click', confirmDeleteText);
+    deleteModalEl.addEventListener('click', event => {
+        if (event.target === deleteModalEl && !deleteConfirmBtnEl.disabled) {
+            closeDeleteModal();
+        }
+    });
+    document.addEventListener('keydown', onDeleteModalKeyDown);
 
     initialized = true;
 }
@@ -147,17 +167,27 @@ function onFileSelected() {
 
 function renderItem(text) {
     const title = escapeHtml(text.title || 'Sans titre');
+    const textId = escapeHtml(text.id || '');
     const date = formatDate(text.createdAt);
     const tags = renderTags(text.tags);
 
     return `
-        <article class="library-item" data-id="${escapeHtml(text.id || '')}">
+        <article class="library-item" data-id="${textId}">
             <h3 class="library-item-title">${title}</h3>
             <div class="library-item-meta">Ajouté le ${date}</div>
             ${tags}
             <div class="library-item-actions">
-                <button class="btn-secondary btn-sm library-open-btn" data-open-id="${escapeHtml(text.id || '')}">
+                <button class="btn-secondary btn-sm library-open-btn" data-open-id="${textId}">
                     Lire
+                </button>
+                <button
+                    class="btn-sm library-delete-btn"
+                    data-delete-id="${textId}"
+                    data-delete-title="${title}"
+                    title="Supprimer ce document"
+                    aria-label="Supprimer ${title}"
+                >
+                    🗑️
                 </button>
             </div>
         </article>
@@ -199,11 +229,21 @@ function showImportStatus(message, isError) {
     importStatusEl.classList.remove('hidden');
 }
 
-async function openLibraryTextInReader(event) {
+async function onLibraryListClick(event) {
     const openBtn = event.target.closest('[data-open-id]');
-    if (!openBtn) return;
+    if (openBtn) {
+        const textId = openBtn.dataset.openId;
+        if (!textId) return;
+        await openLibraryTextInReader(textId, openBtn);
+        return;
+    }
 
-    const textId = openBtn.dataset.openId;
+    const deleteBtn = event.target.closest('[data-delete-id]');
+    if (!deleteBtn) return;
+    openDeleteModal(deleteBtn);
+}
+
+async function openLibraryTextInReader(textId, openBtn) {
     if (!textId) return;
 
     const initialLabel = openBtn.textContent;
@@ -241,6 +281,86 @@ async function openLibraryTextInReader(event) {
         openBtn.disabled = false;
         openBtn.textContent = initialLabel;
     }
+}
+
+function openDeleteModal(deleteBtn) {
+    const textId = deleteBtn.dataset.deleteId;
+    const title = deleteBtn.dataset.deleteTitle || 'Sans titre';
+    const article = deleteBtn.closest('.library-item');
+    if (!textId || !article) return;
+
+    pendingDeleteText = { textId, title, article };
+    deleteModalMessageEl.textContent = `Supprimer le document ${title}`;
+    deleteModalEl.classList.remove('hidden');
+    deleteConfirmBtnEl.focus();
+}
+
+function closeDeleteModal() {
+    pendingDeleteText = null;
+    deleteModalEl.classList.add('hidden');
+}
+
+async function confirmDeleteText() {
+    if (!pendingDeleteText) return;
+
+    const { textId, title, article } = pendingDeleteText;
+    deleteConfirmBtnEl.disabled = true;
+    deleteCancelBtnEl.disabled = true;
+
+    try {
+        const res = await fetch(`/api/library/texts/${encodeURIComponent(textId)}`, {
+            method: 'DELETE',
+        });
+        if (!res.ok) {
+            throw new Error(await extractErrorMessage(res, 'Impossible de supprimer ce document.'));
+        }
+
+        article.remove();
+        syncLibraryEmptyState();
+        document.dispatchEvent(new CustomEvent('library:text-deleted', {
+            detail: { textId },
+        }));
+        showToast(`Document supprimé : ${title}`, false);
+        closeDeleteModal();
+    } catch (err) {
+        closeDeleteModal();
+        showToast(err.message || 'Impossible de supprimer ce document.', true);
+    } finally {
+        deleteConfirmBtnEl.disabled = false;
+        deleteCancelBtnEl.disabled = false;
+    }
+}
+
+function syncLibraryEmptyState() {
+    const hasItems = listEl.querySelector('.library-item');
+    if (hasItems) {
+        return;
+    }
+    listEl.classList.add('hidden');
+    emptyEl.classList.remove('hidden');
+}
+
+function onDeleteModalKeyDown(event) {
+    if (deleteModalEl.classList.contains('hidden')) return;
+    if (event.key === 'Escape' && !deleteConfirmBtnEl.disabled) {
+        closeDeleteModal();
+    }
+}
+
+function showToast(message, isError) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.toggle('library-toast--error', isError);
+    toastEl.classList.toggle('library-toast--success', !isError);
+    toastEl.classList.remove('hidden');
+
+    if (toastTimerId !== null) {
+        clearTimeout(toastTimerId);
+    }
+    toastTimerId = window.setTimeout(() => {
+        toastEl.classList.add('hidden');
+        toastTimerId = null;
+    }, 3000);
 }
 
 async function extractErrorMessage(response, fallback) {
