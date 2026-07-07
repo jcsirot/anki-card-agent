@@ -1,12 +1,13 @@
 import { initAnki, sendToAnki, checkModelExists, createAnkiModel, ankiTemplatesUpToDate, updateAnkiTemplates } from './anki.js';
 import { initConfigPage } from './config-page.js';
 import { checkAuth } from './auth.js';
+import { apiFetch } from './api-client.js';
 
 // ── Anki model check (at login) ───────────────────────────────
 async function checkAnkiModel() {
   let noteType;
   try {
-    const res = await fetch('/api/anki/config');
+    const res = await apiFetch('/api/anki/config');
     ({ noteType } = res.ok ? await res.json() : {});
     if (!noteType) return;
     const exists = await checkModelExists(noteType);
@@ -191,7 +192,7 @@ analyzeBtn.addEventListener('click', async () => {
   setLoading(true);
 
   try {
-    const response = await fetch('/api/analyze', {
+    const response = await apiFetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sentence }),
@@ -296,7 +297,7 @@ generateBtn.addEventListener('click', async () => {
   lastGeneratedCard = null;
 
   try {
-    const response = await fetch('/api/cards', {
+    const response = await apiFetch('/api/cards', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sentence, grammarPoint, vocabularyWords }),
@@ -352,7 +353,7 @@ async function renderResult(card) {
   const sentenceEl = createEl('div', { class: 'result-sentence' });
   sentenceEl.innerHTML = escapeHtml(card.sentence); // placeholder while loading
   resultContent.appendChild(sentenceEl);
-  fetch('/api/analyze/furigana?type=ruby', {
+  apiFetch('/api/analyze/furigana?type=ruby', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sentence: card.sentence }),

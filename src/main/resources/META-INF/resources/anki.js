@@ -2,6 +2,8 @@
 // All communication with AnkiConnect (localhost:8765) happens here
 // so the backend server can be deployed anywhere.
 
+import { apiFetch } from './api-client.js';
+
 let _ankiConnectUrl = 'http://localhost:8765';
 
 /**
@@ -10,7 +12,7 @@ let _ankiConnectUrl = 'http://localhost:8765';
  */
 export async function initAnki() {
   try {
-    const res = await fetch('/api/anki/config');
+    const res = await apiFetch('/api/anki/config');
     if (!res.ok) return;
     const cfg = await res.json();
     if (cfg.ankiConnectUrl) _ankiConnectUrl = cfg.ankiConnectUrl;
@@ -31,7 +33,7 @@ export async function initAnki() {
  */
 export async function sendToAnki(card) {
   // Step 1: server builds the AnkiConnect-ready payload (deck name resolved server-side)
-  const payloadRes = await fetch('/api/anki/note-payload', {
+  const payloadRes = await apiFetch('/api/anki/note-payload', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(card),
@@ -101,7 +103,7 @@ export async function checkModelExists(modelName) {
  * @throws {Error} with a human-readable message on failure
  */
 export async function createAnkiModel() {
-  const payloadRes = await fetch('/api/anki/model-payload');
+  const payloadRes = await apiFetch('/api/anki/model-payload');
   if (!payloadRes.ok) {
     throw new Error(`Erreur serveur (HTTP ${payloadRes.status})`);
   }
@@ -177,7 +179,7 @@ export async function getAnkiModelTemplates(modelName) {
  */
 export async function ankiTemplatesUpToDate(modelName) {
   const [serverHashes, ankiTemplates] = await Promise.all([
-    fetch('/api/anki/template-hashes').then(r => r.ok ? r.json() : Promise.reject(new Error('server error'))),
+    apiFetch('/api/anki/template-hashes').then(r => r.ok ? r.json() : Promise.reject(new Error('server error'))),
     getAnkiModelTemplates(modelName),
   ]);
   if (!ankiTemplates) throw new Error('Anki non disponible ou type de note introuvable');
@@ -198,7 +200,7 @@ export async function ankiTemplatesUpToDate(modelName) {
  * @throws {Error} on server or AnkiConnect failure
  */
 export async function updateAnkiTemplates() {
-  const payloadsRes = await fetch('/api/anki/template-update-payloads');
+  const payloadsRes = await apiFetch('/api/anki/template-update-payloads');
   if (!payloadsRes.ok) throw new Error(`Erreur serveur (HTTP ${payloadsRes.status})`);
   const { updateTemplates, updateStyling } = await payloadsRes.json();
 

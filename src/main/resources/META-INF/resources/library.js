@@ -1,3 +1,5 @@
+import { apiFetch } from './api-client.js';
+
 let initialized = false;
 
 let loadingEl;
@@ -62,7 +64,7 @@ export async function refreshLibrary() {
 
     showLoading();
     try {
-        const res = await fetch('/api/library/texts');
+        const res = await apiFetch('/api/library/texts');
         if (!res.ok) {
             throw new Error("Impossible de charger la bibliothèque.");
         }
@@ -104,7 +106,7 @@ async function importSelectedFile() {
             contentType: 'text/plain',
         };
 
-        const res = await fetch('/api/library/texts', {
+        const res = await apiFetch('/api/library/texts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
@@ -252,7 +254,7 @@ async function openLibraryTextInReader(textId, openBtn) {
     showImportStatus('Ouverture du texte…', false);
 
     try {
-        const res = await fetch(`/api/library/texts/${encodeURIComponent(textId)}`);
+        const res = await apiFetch(`/api/library/texts/${encodeURIComponent(textId)}`);
         if (!res.ok) {
             throw new Error(await extractErrorMessage(res, 'Impossible d’ouvrir ce texte.'));
         }
@@ -308,7 +310,7 @@ async function confirmDeleteText() {
     deleteCancelBtnEl.disabled = true;
 
     try {
-        const res = await fetch(`/api/library/texts/${encodeURIComponent(textId)}`, {
+        const res = await apiFetch(`/api/library/texts/${encodeURIComponent(textId)}`, {
             method: 'DELETE',
         });
         if (!res.ok) {

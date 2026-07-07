@@ -12,6 +12,7 @@
     <div class="auth-card">
       <h1>🃏 Anki Card Agent</h1>
       <p>Connectez-vous pour accéder à l'application.</p>
+      <p id="login-session-info" class="login-info login-info--warning hidden"></p>
 
       <div class="login-providers">
         <!-- Google -->
@@ -47,6 +48,13 @@
   </div>
 
   <script type="module">
+    const reason = new URLSearchParams(window.location.search).get('reason');
+    if (reason === 'session-expired') {
+      const infoEl = document.getElementById('login-session-info');
+      infoEl.textContent = 'Votre session a expiré. Veuillez vous reconnecter.';
+      infoEl.classList.remove('hidden');
+    }
+
     const res = await fetch('/api/auth/me', { redirect: 'manual' });
     if (res.ok) {
       window.location.href = '/anki.html';

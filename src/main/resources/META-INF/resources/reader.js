@@ -1,3 +1,5 @@
+import { apiFetch } from './api-client.js';
+
 let readerInitialized = false;
 
 export function initReader() {
@@ -124,7 +126,7 @@ export function initReader() {
         try {
             const params = new URLSearchParams({ word });
             if (reading) params.set('reading', reading);
-            const res = await fetch(`/api/dictionary/lookup?${params}`);
+            const res = await apiFetch(`/api/dictionary/lookup?${params}`);
             const entries = res.ok ? await res.json() : [];
             renderDictEntries(entries, word);
         } catch {
@@ -312,7 +314,7 @@ export function initReader() {
         resultSection.classList.add('hidden');
 
         try {
-            const uploadRes = await fetch('/api/reader/upload', {
+            const uploadRes = await apiFetch('/api/reader/upload', {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain; charset=utf-8' },
                 body: text,
@@ -320,7 +322,7 @@ export function initReader() {
             if (!uploadRes.ok) throw new Error('Upload failed');
             const { id } = await uploadRes.json();
 
-            const analyzeRes = await fetch(`/api/reader/${id}`);
+            const analyzeRes = await apiFetch(`/api/reader/${id}`);
             if (!analyzeRes.ok) throw new Error('Analysis failed');
             const doc = await analyzeRes.json();
 

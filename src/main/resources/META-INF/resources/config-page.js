@@ -2,6 +2,7 @@
 // Handles open/close toggle, field population, and save via /api/user/config.
 
 import { checkModelExists, createAnkiModel, ankiTemplatesUpToDate, updateAnkiTemplates } from './anki.js';
+import { apiFetch } from './api-client.js';
 
 // ── Toggle helpers ────────────────────────────────────────────
 export function closeConfigPage() {
@@ -82,7 +83,7 @@ async function refreshModelBtn(noteType) {
 async function refreshAnkiButtons() {
   let noteType;
   try {
-    const res = await fetch('/api/anki/config');
+    const res = await apiFetch('/api/anki/config');
     ({ noteType } = res.ok ? await res.json() : {});
     document.getElementById('config-model-name').textContent = noteType ?? '';
   } catch { /* ignore */ }
@@ -95,7 +96,7 @@ async function refreshAnkiButtons() {
 
 function openConfigPage() {
   // Load persisted user config from server before showing the page
-  fetch('/api/user/config')
+  apiFetch('/api/user/config')
     .then(r => r.ok ? r.json() : {})
     .then(cfg => {
       document.getElementById('config-deck-name').value = cfg.deckName ?? '';
@@ -123,7 +124,7 @@ export function initConfigPage() {
       await createAnkiModel();
       setModelBtnState(btn, 'ok');
       // Templates were just created — re-check the update button
-      const res = await fetch('/api/anki/config');
+      const res = await apiFetch('/api/anki/config');
       const { noteType } = res.ok ? await res.json() : {};
       refreshTemplateBtn(noteType);
     } catch (err) {
@@ -147,7 +148,7 @@ export function initConfigPage() {
   document.getElementById('config-save-btn').addEventListener('click', async () => {
     const deckName = document.getElementById('config-deck-name').value.trim() || null;
     try {
-      await fetch('/api/user/config', {
+      await apiFetch('/api/user/config', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deckName }),
