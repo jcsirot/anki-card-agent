@@ -216,5 +216,12 @@ document.addEventListener('library:open-reader-text', event => {
     openReaderDynamicTab(detail);
 });
 
+document.addEventListener('library:text-deleted', event => {
+    const textId = event.detail?.textId;
+    if (!textId) return;
+    const tabId = `reader:${textId}`;
+    closeDynamicTab(tabId);
+});
+
 switchTab(activeFixedTabFromHash());
 window.addEventListener('hashchange', () => switchTab(activeFixedTabFromHash()));

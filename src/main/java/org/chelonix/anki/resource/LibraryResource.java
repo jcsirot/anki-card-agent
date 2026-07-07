@@ -5,6 +5,7 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PathParam;
@@ -62,11 +63,18 @@ public class LibraryResource {
     public LibraryTextDetails getText(@PathParam("id") String id) {
         return store.get().getByOwnerAndId(ownerId(), id)
                 .map(this::toDetails)
-                .orElseThrow(() -> new WebApplicationException(
-                        Response.status(Response.Status.NOT_FOUND)
-                                .entity(new ErrorResponse("Texte introuvable."))
-                                .build()
-                ));
+                .orElseThrow(this::notFound);
+    }
+
+    @DELETE
+    @Path("/{id}")
+    @Operation(summary = "Delete one text from current user's library")
+    public Response deleteText(@PathParam("id") String id) {
+        boolean deleted = store.get().deleteByOwnerAndId(ownerId(), id);
+        if (!deleted) {
+            throw notFound();
+        }
+        return Response.noContent().build();
     }
 
     @POST
@@ -138,6 +146,14 @@ public class LibraryResource {
         return new WebApplicationException(
                 Response.status(Response.Status.BAD_REQUEST)
                         .entity(new ErrorResponse(message))
+                        .build()
+        );
+    }
+
+    private WebApplicationException notFound() {
+        return new WebApplicationException(
+                Response.status(Response.Status.NOT_FOUND)
+                        .entity(new ErrorResponse("Texte introuvable."))
                         .build()
         );
     }

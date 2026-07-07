@@ -223,6 +223,51 @@ class LibraryResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void deleteText_removesOwnedText() {
+        String alice = FileUserConfigStore.userIdFromEmail("alice@example.com");
+        var created = store.get().create(alice, new NewLibraryText("À supprimer", List.of("x"), "contenu", "text/plain"));
+
+        given()
+        .when()
+            .delete("/api/library/texts/" + created.id())
+        .then()
+            .statusCode(204);
+
+        given()
+        .when()
+            .get("/api/library/texts")
+        .then()
+            .statusCode(200)
+            .body("$", hasSize(0));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void deleteText_returnsNotFoundWhenMissing() {
+        given()
+        .when()
+            .delete("/api/library/texts/does-not-exist")
+        .then()
+            .statusCode(404)
+            .body("error", is("Texte introuvable."));
+    }
+
+    @Test
+    @TestSecurity(user = "alice@example.com", roles = {"user"})
+    void deleteText_returnsNotFoundForAnotherUsersText() {
+        String bob = FileUserConfigStore.userIdFromEmail("bob@example.com");
+        var bobText = store.get().create(bob, new NewLibraryText("Bob secret", List.of("x"), "private", "text/plain"));
+
+        given()
+        .when()
+            .delete("/api/library/texts/" + bobText.id())
+        .then()
+            .statusCode(404)
+            .body("error", is("Texte introuvable."));
+    }
+
+    @Test
     void listTexts_requiresAuthentication() {
         given()
         .when()
@@ -254,6 +299,15 @@ class LibraryResourceTest {
         given()
         .when()
             .get("/api/library/texts/any-id")
+        .then()
+            .statusCode(401);
+    }
+
+    @Test
+    void deleteText_requiresAuthentication() {
+        given()
+        .when()
+            .delete("/api/library/texts/any-id")
         .then()
             .statusCode(401);
     }
