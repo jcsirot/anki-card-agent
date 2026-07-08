@@ -248,6 +248,16 @@ mvn test
 
 `AnkiConnectClientTest` is automatically skipped when Anki is not running on `localhost:8765`.
 
+## Regenerate `jmdict.csv`
+
+Download JMdict XML (gzipped), then regenerate the dictionary resource:
+
+```bash
+python3 scripts/generate_jmdict_csv.py JMdict_e.gz src/main/resources/jmdict.csv
+```
+
+The script also accepts a plain XML file (`.xml`) as input.
+
 ---
 
 ## Deploy to Cloud Run
