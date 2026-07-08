@@ -1,3 +1,5 @@
+import { isAuthExpiredResponse, redirectToLogin } from './api-client.js';
+
 /**
  * Checks authentication state and updates the auth bar.
  * If not authenticated or forbidden, redirects to '/' (index.html handles login).
@@ -6,8 +8,8 @@
 export async function checkAuth() {
     const res = await fetch('/api/auth/me', { redirect: 'manual' });
 
-    if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
-        window.location.href = '/';
+    if (isAuthExpiredResponse(res)) {
+        redirectToLogin();
         return null;
     }
 

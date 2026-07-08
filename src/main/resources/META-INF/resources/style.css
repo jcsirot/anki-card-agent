@@ -822,6 +822,19 @@ input[type="text"]:disabled {
 
 .auth-card h1 { font-size: 1.8rem; font-weight: 800; color: #0f3460; }
 .auth-card p  { color: #666; font-size: 0.95rem; }
+.login-info {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.login-info--warning {
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
 .btn-sm { font-size: 0.8rem; padding: 4px 12px; }
 
 /* Provider login buttons */
