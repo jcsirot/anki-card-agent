@@ -35,6 +35,26 @@ export function initReader() {
     let currentPage = 0;
     let totalPages = 1;
     let isVertical = false;
+    let paginationReflowScheduled = false;
+
+    const scheduleVerticalPaginationReflow = () => {
+        if (!isVertical || !currentDoc || resultSection.classList.contains('hidden')) return;
+        if (paginationReflowScheduled) return;
+        paginationReflowScheduled = true;
+        requestAnimationFrame(() => {
+            paginationReflowScheduled = false;
+            resetPagination(currentPage);
+        });
+    };
+
+    window.addEventListener('resize', scheduleVerticalPaginationReflow);
+    if (typeof ResizeObserver !== 'undefined') {
+        const resizeObserver = new ResizeObserver(() => {
+            scheduleVerticalPaginationReflow();
+        });
+        resizeObserver.observe(readerContent);
+        resizeObserver.observe(readerInner);
+    }
 
     // ── Reader tab activation ──────────────────────────────────
     document.addEventListener('reader:activate-tab', async event => {
@@ -64,24 +84,28 @@ export function initReader() {
         const open = settingsDrawer.classList.toggle('reader-settings-drawer--open');
         settingsBtn.setAttribute('aria-expanded', open);
         settingsDrawer.setAttribute('aria-hidden', !open);
+        scheduleVerticalPaginationReflow();
         persistState();
     });
 
     // Font size
     fontSizeInput.addEventListener('input', () => {
         applyFontSize(parseFloat(fontSizeInput.value));
+        scheduleVerticalPaginationReflow();
         persistState();
     });
 
     // Font family
     fontFamilyInput.addEventListener('change', () => {
         applyFontFamily(fontFamilyInput.value);
+        scheduleVerticalPaginationReflow();
         persistState();
     });
 
     // Furigana toggle
     furiganaToggle.addEventListener('change', () => {
         readerContent.classList.toggle('reader-content--no-furigana', !furiganaToggle.checked);
+        scheduleVerticalPaginationReflow();
         persistState();
     });
 
