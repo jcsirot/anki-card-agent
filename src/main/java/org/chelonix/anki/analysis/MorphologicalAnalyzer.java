@@ -1,13 +1,13 @@
 package org.chelonix.anki.analysis;
 
 import com.atilika.kuromoji.ipadic.Tokenizer;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.io.BufferedReader;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-
 import io.quarkus.logging.Log;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.util.ArrayList;
+import java.util.List;
+import org.chelonix.anki.dictionary.DictionaryEntry;
+import org.chelonix.anki.dictionary.JMDictService;
 
 /**
  * Morphological analyzer for Japanese text using Kuromoji IPAdic. The {@link Tokenizer} is
@@ -17,22 +17,11 @@ import io.quarkus.logging.Log;
 public class MorphologicalAnalyzer {
 
   private final Tokenizer tokenizer = new Tokenizer();
-  private final HashSet<String> jmDictWords; // Set of all words in JMDict for post-processing
+  private final JMDictService jmDictService;
 
-  public MorphologicalAnalyzer() {
-    // Load JMDict words into a HashSet for quick lookup
-    jmDictWords = new HashSet<>();
-    try (var stream = getClass().getResourceAsStream("/jmdict_words.txt")) {
-      if (stream != null) {
-        new BufferedReader(new java.io.InputStreamReader(stream))
-            .lines()
-            .filter(line -> !line.isBlank())
-            .filter(line -> !line.startsWith("#"))
-            .forEach(line -> jmDictWords.add(line.trim()));
-      }
-    } catch (Exception e) {
-      throw new RuntimeException("Failed to load JMDict dictionnary", e);
-    }
+  @Inject
+  public MorphologicalAnalyzer(JMDictService jmDictService) {
+    this.jmDictService = jmDictService;
   }
 
   public List<Token> analyze(String sentence) {
@@ -160,8 +149,9 @@ public class MorphologicalAnalyzer {
         Token m2 = tokens.get(i + 1);
         Token m3 = tokens.get(i + 2);
         String triple = m1.surface() + m2.surface() + m3.surface();
-        if (jmDictWords.contains(triple)) {
-          String combinedReading = m1.reading() + m2.reading() + m3.reading();
+        DictionaryEntry entry = jmDictService.lookup(triple, null).stream().findFirst().orElse(null);
+        if (entry != null) {
+          String combinedReading = entry.readings().getFirst();
           mergedTokens.add(new Token(triple, triple, combinedReading, "名詞", null));
           i += 3;
           continue;
@@ -172,8 +162,9 @@ public class MorphologicalAnalyzer {
         Token m1 = tokens.get(i);
         Token m2 = tokens.get(i + 1);
         String doubleWord = m1.surface() + m2.surface();
-        if (jmDictWords.contains(doubleWord)) {
-          String combinedReading = m1.reading() + m2.reading();
+        DictionaryEntry entry = jmDictService.lookup(doubleWord, null).stream().findFirst().orElse(null);
+        if (entry != null) {
+          String combinedReading = entry.readings().getFirst();
           mergedTokens.add(new Token(doubleWord, doubleWord, combinedReading, "名詞", null));
           i += 2;
           continue;
