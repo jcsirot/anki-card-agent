@@ -151,7 +151,7 @@ public class MorphologicalAnalyzer {
         String triple = m1.surface() + m2.surface() + m3.surface();
         DictionaryEntry entry = jmDictService.lookup(triple, null).stream().findFirst().orElse(null);
         if (entry != null) {
-          String combinedReading = entry.readings().getFirst();
+          String combinedReading = katakanaToHiragana(entry.readings().getFirst());
           mergedTokens.add(new Token(triple, triple, combinedReading, "名詞", null));
           i += 3;
           continue;
@@ -164,7 +164,7 @@ public class MorphologicalAnalyzer {
         String doubleWord = m1.surface() + m2.surface();
         DictionaryEntry entry = jmDictService.lookup(doubleWord, null).stream().findFirst().orElse(null);
         if (entry != null) {
-          String combinedReading = entry.readings().getFirst();
+          String combinedReading = katakanaToHiragana(entry.readings().getFirst());
           mergedTokens.add(new Token(doubleWord, doubleWord, combinedReading, "名詞", null));
           i += 2;
           continue;
