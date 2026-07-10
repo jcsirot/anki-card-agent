@@ -1,5 +1,6 @@
 package org.chelonix.anki.analysis;
 
+import org.chelonix.anki.dictionary.JMDictService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +12,7 @@ class MorphologicalAnalyzerTest {
 
     @BeforeAll
     static void setup() {
-        analyzer = new MorphologicalAnalyzer();
+        analyzer = new MorphologicalAnalyzer(new JMDictService());
     }
 
     // ── annotateAnki ─────────────────────────────────────────────────────────
