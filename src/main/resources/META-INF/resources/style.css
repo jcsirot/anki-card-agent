@@ -1555,6 +1555,15 @@ input[type="text"]:disabled {
   margin-bottom: 3px;
 }
 
+.dict-alternate-forms {
+  color: #555;
+  margin-bottom: 5px;
+}
+
+.dict-alternate-forms-label {
+  font-weight: 600;
+}
+
 .dict-translations {
   margin: 0;
   padding-left: 18px;
