@@ -37,7 +37,6 @@ mvn test -Dtest=CardResourceTest
 mvn test -Dtest=CardResourceTest#testGenerateEndpointIsReachable
 ```
 
-- `AnkiConnectClientTest` auto-skips when Anki is not running on `localhost:8765`.
 - Tests use `@QuarkusTest` + RestAssured, run under the `%test` profile (OIDC disabled, file storage for both user config and library — see the `%test.*` properties in `application.properties`).
 - `GEMINI_API_KEY` must be set for `CardResourceTest` (it makes real AI calls to the services in the `agent` package).
 
@@ -75,9 +74,9 @@ All packages live under `org.chelonix.anki`:
 |---|---|
 | `agent` | AI services: `TranslationAiService`, `VocabularyAiService`, `GrammarAiService` (grammar point explanation), `GrammarDiagramAiService` (jp-* HTML diagram generation) |
 | `card` | Domain records: `AnkiCard`, `CardRequest`, `GrammarSection` (incl. `constructionHtml`), `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `GrammarDiagramResource`, `UserConfigResource`, `LibraryResource`, `AuthResource`, `LogoutResource`, `BuildInfoResource` |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `GrammarDiagramResource`, `UserConfigResource`, `LibraryResource`, `AuthResource`, `LogoutResource`, `BuildInfoResource` |
 | `anki` | AnkiConnect data types (`AnkiNote`, `AnkiConnectRequest`, `AddNoteParams`, `CreateModelParams`, …) + `AnkiNoteMapper` + `AnkiFields` constants |
-| `analysis` | `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
+| `analysis` | `AnalysisResource` (`/api/analyze` endpoints) + `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
 | `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
 | `library` | `LibraryTextStore` interface, `LibraryText`/`NewLibraryText` records, `FileLibraryTextStore`, `FirestoreLibraryTextStore` |
 | `reader` | `TextStore` — ephemeral in-memory store backing `ReaderResource` |
