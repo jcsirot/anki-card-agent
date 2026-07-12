@@ -1,5 +1,5 @@
 import { apiFetch } from './api-client.js';
-import { posLabel } from './reader-pos.js';
+import { posLabel, posSlug } from './reader-pos.js';
 
 let readerInitialized = false;
 
@@ -326,11 +326,15 @@ export function initReader() {
             const inner = (reading && reading !== surface && hasKanji(surface))
                 ? `<ruby>${escapeHtml(surface)}<rt>${escapeHtml(reading)}</rt></ruby>`
                 : escapeHtml(surface);
+            const slug = posSlug(partOfSpeech);
+            const posClass = slug ? ` pos-${slug}` : '';
             const skip = partOfSpeech === '助詞' || partOfSpeech === '記号' || partOfSpeech === '補助記号';
-            if (skip) return inner;
+            if (skip) {
+                return posClass ? `<span class="${posClass.trim()}">${inner}</span>` : inner;
+            }
             const readingAttr = reading ? ` data-reading="${escapeHtml(reading)}"` : '';
             const posAttr = partOfSpeech ? ` data-pos="${escapeHtml(partOfSpeech)}"` : '';
-            return `<span class="reader-token" data-surface="${escapeHtml(surface)}" data-base-form="${escapeHtml(baseForm ?? surface)}"${readingAttr}${posAttr}>${inner}</span>`;
+            return `<span class="reader-token${posClass}" data-surface="${escapeHtml(surface)}" data-base-form="${escapeHtml(baseForm ?? surface)}"${readingAttr}${posAttr}>${inner}</span>`;
         }).join('');
     }
 

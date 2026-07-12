@@ -2,16 +2,16 @@
 // Categories not listed here (記号, 補助記号, フィラー, その他…) have no label
 // and are treated as "other" by callers.
 const POS_CATEGORIES = {
-    '名詞': { fr: 'Nom' },
-    '動詞': { fr: 'Verbe' },
-    '形容詞': { fr: 'Adjectif' },
-    '副詞': { fr: 'Adverbe' },
-    '助詞': { fr: 'Particule' },
-    '助動詞': { fr: 'Auxiliaire' },
-    '接続詞': { fr: 'Conjonction' },
-    '連体詞': { fr: 'Adnominal' },
-    '感動詞': { fr: 'Interjection' },
-    '接頭詞': { fr: 'Préfixe' },
+    '名詞': { slug: 'noun', fr: 'Nom' },
+    '動詞': { slug: 'verb', fr: 'Verbe' },
+    '形容詞': { slug: 'adjective', fr: 'Adjectif' },
+    '副詞': { slug: 'adverb', fr: 'Adverbe' },
+    '助詞': { slug: 'particle', fr: 'Particule' },
+    '助動詞': { slug: 'auxiliary', fr: 'Auxiliaire' },
+    '接続詞': { slug: 'conjunction', fr: 'Conjonction' },
+    '連体詞': { slug: 'adnominal', fr: 'Adnominal' },
+    '感動詞': { slug: 'interjection', fr: 'Interjection' },
+    '接頭詞': { slug: 'prefix', fr: 'Préfixe' },
 };
 
 /**
@@ -21,4 +21,12 @@ const POS_CATEGORIES = {
 export function posLabel(pos) {
     const info = POS_CATEGORIES[pos];
     return info ? `${info.fr} (${pos})` : null;
+}
+
+/**
+ * CSS class slug for a Kuromoji part of speech, e.g. '動詞' → 'verb'.
+ * Returns null for unknown categories (no dedicated color).
+ */
+export function posSlug(pos) {
+    return POS_CATEGORIES[pos]?.slug ?? null;
 }

@@ -1502,6 +1502,20 @@ input[type="text"]:disabled {
   transition: background 0.1s;
 }
 
+/* ── Part-of-speech coloring (reader) ───────────────────────── */
+/* Text color only: keeps geometry (pagination) and the yellow
+   hover/active backgrounds intact. Furigana keep their fixed gray. */
+.reader-content--pos-colors .pos-noun { color: #2471a3; }
+.reader-content--pos-colors .pos-verb { color: #c0392b; }
+.reader-content--pos-colors .pos-adjective { color: #b9770e; }
+.reader-content--pos-colors .pos-adverb { color: #7d3c98; }
+.reader-content--pos-colors .pos-particle { color: #148f77; }
+.reader-content--pos-colors .pos-auxiliary { color: #5d6d7e; }
+.reader-content--pos-colors .pos-conjunction { color: #6c8e23; }
+.reader-content--pos-colors .pos-adnominal { color: #6d4c41; }
+.reader-content--pos-colors .pos-interjection { color: #c2185b; }
+.reader-content--pos-colors .pos-prefix { color: #00838f; }
+
 .reader-token:hover {
   background: #ffe08a;
 }
