@@ -59,7 +59,9 @@ flowchart TD
         LR["LibraryResource\nGET/POST /api/library/texts\nGET /api/library/texts/{id}"]
         RR["ReaderResource\nPOST /api/reader/upload\nGET /api/reader/page"]
         MA["MorphologicalAnalyzer\n(Kuromoji)"]
-        AI["AnkiCardAiService"]
+        TAI["TranslationAiService"]
+        VAI["VocabularyAiService"]
+        GAI["GrammarAiService"]
         GDA["GrammarDiagramAiService"]
         JMD["JMDictService"]
         NM["AnkiNoteMapper"]
@@ -74,9 +76,13 @@ flowchart TD
     UI -->|"1. analyze"| AR
     AR --> MA
     UI -->|"2. generate"| CR
-    CR --> AI
-    CR --> GDA
-    AI -->|"LLM call"| Gemini
+    CR --> TAI
+    CR --> VAI
+    CR --> GAI
+    GAI --> GDA
+    TAI -->|"LLM call"| Gemini
+    VAI -->|"LLM call"| Gemini
+    GAI -->|"LLM call"| Gemini
     GDA -->|"LLM call"| Gemini
     UI -->|"3. furigana (ruby)"| AR
     UI -->|"4. note-payload"| NPR
@@ -99,15 +105,16 @@ All packages are under `org.chelonix.anki`.
 
 | Package | Role |
 |---|---|
-| `agent` | `AnkiCardAiService` — card generation prompts; `GrammarDiagramAiService` — jp-* HTML diagram generation |
-| `card` | Domain model: `AnkiCard`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `AnalysisResource`, `GrammarDiagramResource`, `UserConfigResource`, `LibraryResource` |
-| `anki` | AnkiConnect client + `AnkiCard → Anki fields` mapping + `AnkiFields` constants |
-| `analysis` | `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
+| `agent` | AI services: `TranslationAiService`, `VocabularyAiService`, `GrammarAiService` — card generation prompts; `GrammarDiagramAiService` — jp-* HTML diagram generation |
+| `card` | Domain model: `AnkiCard`, `CardRequest`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `GrammarDiagramResource`, `UserConfigResource`, `LibraryResource`, `AuthResource`, `LogoutResource`, `BuildInfoResource` |
+| `anki` | AnkiConnect data types + `AnkiCard → Anki fields` mapping (`AnkiNoteMapper`) + `AnkiFields` constants |
+| `analysis` | `AnalysisResource` (`/api/analyze` endpoints) + `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
 | `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
 | `library` | `LibraryTextStore` interface + `FileLibraryTextStore` and `FirestoreLibraryTextStore` |
 | `reader` | Reader API (`ReaderResource`) and text paging (`TextStore`) |
 | `dictionary` | `DictionaryResource`, `JMDictService`, `DictionaryEntry` |
+| `security` | `EmailAllowlistAugmentor` — grants the `user` role to allowlisted emails |
 
 ### Frontend
 
@@ -122,6 +129,8 @@ Files located in `src/main/resources/META-INF/resources/`.
 | `library.js` | Library UI (list, import, open in reader) |
 | `reader.js` | Reader UI (analysis cache, settings, pagination, per-tab state) |
 | `anki.js` | Dedicated module for sending notes to AnkiConnect (called from the browser) |
+| `auth.js` | `checkAuth()` — calls `/api/auth/me`, redirects to `/` on 401/403/opaqueredirect |
+| `api-client.js` | `apiFetch()` wrapper — detects expired sessions (401/403/opaqueredirect) and redirects to login |
 | `config-page.js` | Config page logic (deck name, template update) |
 
 ### Anki Templates
@@ -246,7 +255,7 @@ mvn package -Pnative
 mvn test
 ```
 
-`AnkiConnectClientTest` is automatically skipped when Anki is not running on `localhost:8765`.
+Tests use `@QuarkusTest` + RestAssured, run under the `%test` profile (OIDC disabled, file storage for both user config and library). `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
 
 ## Regenerate `jmdict.csv`
 
