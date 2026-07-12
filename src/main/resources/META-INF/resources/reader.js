@@ -1,4 +1,5 @@
 import { apiFetch } from './api-client.js';
+import { posLabel } from './reader-pos.js';
 
 let readerInitialized = false;
 
@@ -128,6 +129,7 @@ export function initReader() {
     // Dictionary popup
     const dictPopup = document.getElementById('dict-popup');
     const dictWord = document.getElementById('dict-word');
+    const dictPos = document.getElementById('dict-pos');
     const dictEntries = document.getElementById('dict-entries');
 
     readerInner.addEventListener('click', async e => {
@@ -144,6 +146,9 @@ export function initReader() {
         token.classList.add('reader-token--active');
 
         dictWord.textContent = word;
+        const posText = posLabel(token.dataset.pos);
+        dictPos.textContent = posText ?? '';
+        dictPos.classList.toggle('hidden', !posText);
         dictEntries.innerHTML = '<p class="dict-loading">Recherche…</p>';
         showPopup(token);
 
@@ -324,7 +329,8 @@ export function initReader() {
             const skip = partOfSpeech === '助詞' || partOfSpeech === '記号' || partOfSpeech === '補助記号';
             if (skip) return inner;
             const readingAttr = reading ? ` data-reading="${escapeHtml(reading)}"` : '';
-            return `<span class="reader-token" data-surface="${escapeHtml(surface)}" data-base-form="${escapeHtml(baseForm ?? surface)}"${readingAttr}>${inner}</span>`;
+            const posAttr = partOfSpeech ? ` data-pos="${escapeHtml(partOfSpeech)}"` : '';
+            return `<span class="reader-token" data-surface="${escapeHtml(surface)}" data-base-form="${escapeHtml(baseForm ?? surface)}"${readingAttr}${posAttr}>${inner}</span>`;
         }).join('');
     }
 
