@@ -1,5 +1,5 @@
 import { apiFetch } from './api-client.js';
-import { posLabel, posSlug } from './reader-pos.js';
+import { posLabel, posSlug, posCategories } from './reader-pos.js';
 
 let readerInitialized = false;
 
@@ -25,6 +25,11 @@ export function initReader() {
     const fontFamilyInput = document.getElementById('reader-font-family');
     const furiganaToggle = document.getElementById('furigana-toggle');
     const posColorsToggle = document.getElementById('pos-colors-toggle');
+    const posLegend = document.getElementById('reader-pos-legend');
+
+    posLegend.innerHTML = posCategories()
+        .map(c => `<span class="reader-pos-legend-item pos-${c.slug}">${c.fr} (${c.pos})</span>`)
+        .join('');
 
     const readerStateByTab = new Map();
     const FONTS = {
@@ -269,6 +274,7 @@ export function initReader() {
     function applyPosColors(enabled) {
         posColorsToggle.checked = enabled;
         readerContent.classList.toggle('reader-content--pos-colors', enabled);
+        posLegend.classList.toggle('hidden', !enabled);
     }
 
     function applyFontSize(size) {

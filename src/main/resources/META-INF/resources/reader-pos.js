@@ -30,3 +30,10 @@ export function posLabel(pos) {
 export function posSlug(pos) {
     return POS_CATEGORIES[pos]?.slug ?? null;
 }
+
+/**
+ * All known categories as [{pos, slug, fr}], in display order (legend).
+ */
+export function posCategories() {
+    return Object.entries(POS_CATEGORIES).map(([pos, { slug, fr }]) => ({ pos, slug, fr }));
+}
