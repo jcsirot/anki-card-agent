@@ -24,6 +24,7 @@ export function initReader() {
     const fontSizeValue = document.getElementById('reader-font-size-value');
     const fontFamilyInput = document.getElementById('reader-font-family');
     const furiganaToggle = document.getElementById('furigana-toggle');
+    const posColorsToggle = document.getElementById('pos-colors-toggle');
 
     const readerStateByTab = new Map();
     const FONTS = {
@@ -107,6 +108,12 @@ export function initReader() {
     furiganaToggle.addEventListener('change', () => {
         readerContent.classList.toggle('reader-content--no-furigana', !furiganaToggle.checked);
         scheduleVerticalPaginationReflow();
+        persistState();
+    });
+
+    // Part-of-speech colors toggle
+    posColorsToggle.addEventListener('change', () => {
+        applyPosColors(posColorsToggle.checked);
         persistState();
     });
 
@@ -234,6 +241,8 @@ export function initReader() {
         furiganaToggle.checked = state.furiganaEnabled ?? true;
         readerContent.classList.toggle('reader-content--no-furigana', !furiganaToggle.checked);
 
+        applyPosColors(state.posColorsEnabled ?? true);
+
         const open = state.settingsOpen ?? false;
         settingsDrawer.classList.toggle('reader-settings-drawer--open', open);
         settingsBtn.setAttribute('aria-expanded', open);
@@ -252,8 +261,14 @@ export function initReader() {
             fontSize: parseFloat(fontSizeInput.value),
             fontFamily: fontFamilyInput.value,
             furiganaEnabled: furiganaToggle.checked,
+            posColorsEnabled: posColorsToggle.checked,
             settingsOpen: settingsDrawer.classList.contains('reader-settings-drawer--open'),
         });
+    }
+
+    function applyPosColors(enabled) {
+        posColorsToggle.checked = enabled;
+        readerContent.classList.toggle('reader-content--pos-colors', enabled);
     }
 
     function applyFontSize(size) {
