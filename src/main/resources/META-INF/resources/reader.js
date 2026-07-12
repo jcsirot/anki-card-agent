@@ -196,12 +196,26 @@ export function initReader() {
         }
         dictEntries.innerHTML = entries.map(entry => `
             <div class="dict-entry">
-                ${entry.word !== word ? `<div class="dict-entry-word">${escapeHtml(entry.word)}</div>` : ''}
+                <div class="dict-entry-word">${escapeHtml(entry.word)}</div>
+                ${renderAlternateForms(entry)}
                 <div class="dict-reading">${entry.readings.map(escapeHtml).join('、')}</div>
                 <ol class="dict-translations">
                     ${entry.translations.map(t => `<li>${escapeHtml(t)}</li>`).join('')}
                 </ol>
             </div>`).join('');
+    }
+
+    function renderAlternateForms(entry) {
+        if (!Array.isArray(entry.alternateWords) || entry.alternateWords.length === 0) {
+            return '';
+        }
+        const alternateWords = [...new Set(entry.alternateWords
+            .map(form => `${form ?? ''}`.trim())
+            .filter(form => form && form !== entry.word))];
+        if (alternateWords.length === 0) {
+            return '';
+        }
+        return `<div class="dict-alternate-forms"><span class="dict-alternate-forms-label">Autres formes :</span> ${alternateWords.map(escapeHtml).join('、')}</div>`;
     }
 
     function restoreState(state) {
