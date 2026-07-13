@@ -1,5 +1,5 @@
 import { apiFetch } from './api-client.js';
-import { posLabel, posSlug, posCategories } from './reader-pos.js';
+import { posLabel } from './reader-pos.js';
 
 let readerInitialized = false;
 
@@ -24,12 +24,6 @@ export function initReader() {
     const fontSizeValue = document.getElementById('reader-font-size-value');
     const fontFamilyInput = document.getElementById('reader-font-family');
     const furiganaToggle = document.getElementById('furigana-toggle');
-    const posColorsToggle = document.getElementById('pos-colors-toggle');
-    const posLegend = document.getElementById('reader-pos-legend');
-
-    posLegend.innerHTML = posCategories()
-        .map(c => `<span class="reader-pos-legend-item pos-${c.slug}">${c.fr} (${c.pos})</span>`)
-        .join('');
 
     const readerStateByTab = new Map();
     const FONTS = {
@@ -113,12 +107,6 @@ export function initReader() {
     furiganaToggle.addEventListener('change', () => {
         readerContent.classList.toggle('reader-content--no-furigana', !furiganaToggle.checked);
         scheduleVerticalPaginationReflow();
-        persistState();
-    });
-
-    // Part-of-speech colors toggle
-    posColorsToggle.addEventListener('change', () => {
-        applyPosColors(posColorsToggle.checked);
         persistState();
     });
 
@@ -246,8 +234,6 @@ export function initReader() {
         furiganaToggle.checked = state.furiganaEnabled ?? true;
         readerContent.classList.toggle('reader-content--no-furigana', !furiganaToggle.checked);
 
-        applyPosColors(state.posColorsEnabled ?? true);
-
         const open = state.settingsOpen ?? false;
         settingsDrawer.classList.toggle('reader-settings-drawer--open', open);
         settingsBtn.setAttribute('aria-expanded', open);
@@ -266,15 +252,8 @@ export function initReader() {
             fontSize: parseFloat(fontSizeInput.value),
             fontFamily: fontFamilyInput.value,
             furiganaEnabled: furiganaToggle.checked,
-            posColorsEnabled: posColorsToggle.checked,
             settingsOpen: settingsDrawer.classList.contains('reader-settings-drawer--open'),
         });
-    }
-
-    function applyPosColors(enabled) {
-        posColorsToggle.checked = enabled;
-        readerContent.classList.toggle('reader-content--pos-colors', enabled);
-        posLegend.classList.toggle('hidden', !enabled);
     }
 
     function applyFontSize(size) {
@@ -347,15 +326,11 @@ export function initReader() {
             const inner = (reading && reading !== surface && hasKanji(surface))
                 ? `<ruby>${escapeHtml(surface)}<rt>${escapeHtml(reading)}</rt></ruby>`
                 : escapeHtml(surface);
-            const slug = posSlug(partOfSpeech);
-            const posClass = slug ? ` pos-${slug}` : '';
             const skip = partOfSpeech === '助詞' || partOfSpeech === '記号' || partOfSpeech === '補助記号';
-            if (skip) {
-                return posClass ? `<span class="${posClass.trim()}">${inner}</span>` : inner;
-            }
+            if (skip) return inner;
             const readingAttr = reading ? ` data-reading="${escapeHtml(reading)}"` : '';
             const posAttr = partOfSpeech ? ` data-pos="${escapeHtml(partOfSpeech)}"` : '';
-            return `<span class="reader-token${posClass}" data-surface="${escapeHtml(surface)}" data-base-form="${escapeHtml(baseForm ?? surface)}"${readingAttr}${posAttr}>${inner}</span>`;
+            return `<span class="reader-token" data-surface="${escapeHtml(surface)}" data-base-form="${escapeHtml(baseForm ?? surface)}"${readingAttr}${posAttr}>${inner}</span>`;
         }).join('');
     }
 
