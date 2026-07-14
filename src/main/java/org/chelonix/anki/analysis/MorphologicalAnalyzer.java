@@ -71,8 +71,9 @@ public class MorphologicalAnalyzer {
           Token nextM = tokens.get(nextIdx);
           String nextPos = nextM.partOfSpeech();
 
-          if ("助動詞".equals(nextPos) || "動詞".equals(nextPos) && "非自立".equals(
-              nextM.partOfSpeechDetail())) {
+          if ("助動詞".equals(nextPos) || "動詞".equals(nextPos) && (
+              "非自立".equals(nextM.partOfSpeechDetail())
+                  || "接尾".equals(nextM.partOfSpeechDetail()))) {
             surfaceBuilder.append(nextM.surface());
             readingBuilder.append(nextM.reading());
             nextIdx++;

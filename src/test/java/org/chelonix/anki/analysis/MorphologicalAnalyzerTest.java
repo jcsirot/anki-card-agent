@@ -103,6 +103,21 @@ class MorphologicalAnalyzerTest {
         assertFalse(hasMergedTonoNoun, "と and の should not be merged into a noun: " + tokens);
     }
 
+    @Test
+    void analyze_causativeSuffixMergedWithVerb() {
+        // 片付け(動詞,自立) + させ(動詞,接尾: causative suffix) + た(助動詞) must merge into
+        // a single verb token, not be split across separate tokens.
+        var tokens = analyzer.analyze("母は私に自分の部屋を片付けさせた。");
+        boolean hasSeparateSase = tokens.stream()
+                .anyMatch(t -> "させ".equals(t.surface()) || "た".equals(t.surface()));
+        assertFalse(hasSeparateSase, "させ and た should not remain standalone tokens: " + tokens);
+
+        boolean hasMergedCausativeVerb = tokens.stream()
+                .anyMatch(t -> "片付けさせた".equals(t.surface()) && "動詞".equals(t.partOfSpeech()));
+        assertTrue(hasMergedCausativeVerb, "片付け, させ and た should merge into one verb: " + tokens);
+    }
+
+
     // ── shared behaviour ─────────────────────────────────────────────────────
 
     @Test
