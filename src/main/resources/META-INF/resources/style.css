@@ -1534,6 +1534,16 @@ input[type="text"]:disabled {
   border-bottom: 1px solid #e0ddd6;
 }
 
+.dict-pos {
+    display: inline-block;
+    font-size: 0.75rem;
+    color: #555;
+    background: #f0ede6;
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin-bottom: 8px;
+}
+
 .dict-entry {
   margin-bottom: 10px;
 }

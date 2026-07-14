@@ -93,6 +93,7 @@ Vanilla JS, no build step, served directly by Quarkus from `src/main/resources/M
 | `tabs.js` | Tab management: two fixed tabs (`card-agent`, `library`) plus **dynamic per-text reader tabs** (id `reader:<textId>`), created on demand when a library text is opened and independently closable; keeps an activation history to pick a sensible fallback tab when the active one is closed |
 | `library.js` | Library UI (list, import, tag display); dispatches a `library:open-reader-text` DOM event on "open in reader", which `tabs.js` listens for |
 | `reader.js` | Reader UI: per-tab analysis rendering, dictionary popup on word tap, settings, pagination |
+| `reader-pos.js` | Kuromoji part-of-speech mapping: bilingual label per main category, used by the reader's dictionary popup |
 | `anki.js` | Dedicated module for sending notes to AnkiConnect (called from the browser) |
 | `auth.js` | `checkAuth()` — calls `/api/auth/me` with `redirect:'manual'`, redirects to `/` on 401/403/opaqueredirect |
 | `config-page.js` | Config page logic (deck name, template update) |
