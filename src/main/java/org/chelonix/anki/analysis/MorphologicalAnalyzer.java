@@ -133,7 +133,6 @@ public class MorphologicalAnalyzer {
             break;
           }
         }
-
         mergedTokens.add(new Token(surfaceBuilder.toString(), baseForm, readingBuilder.toString(),
             "形容詞", null));
 
@@ -144,7 +143,8 @@ public class MorphologicalAnalyzer {
       // ==========================================
       // CAS 3 : COMPOUND NAMES (JMDict CSV)
       // ==========================================
-      if (i + 2 < size) {
+      // Particles are never part of a compound noun, so don't attempt a lookup for them.
+      if (!"助詞".equals(pos) && i + 2 < size) {
         Token m1 = tokens.get(i);
         Token m2 = tokens.get(i + 1);
         Token m3 = tokens.get(i + 2);
@@ -158,7 +158,7 @@ public class MorphologicalAnalyzer {
         }
       }
 
-      if (i + 1 < size) {
+      if (!"助詞".equals(pos) && i + 1 < size) {
         Token m1 = tokens.get(i);
         Token m2 = tokens.get(i + 1);
         String doubleWord = m1.surface() + m2.surface();
@@ -170,6 +170,7 @@ public class MorphologicalAnalyzer {
           continue;
         }
       }
+
       // CAS 4 : Reste du texte (particules, ponctuation...)
       mergedTokens.add(
           new Token(current.surface(), current.baseForm(), current.reading(), pos,
