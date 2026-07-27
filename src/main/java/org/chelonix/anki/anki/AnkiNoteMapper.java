@@ -26,17 +26,18 @@ public class AnkiNoteMapper {
     public static Map<String, String> toFields(AnkiCard card, String sentenceWithFurigana) {
         Map<String, String> fields = new LinkedHashMap<>();
 
-        fields.put(SENTENCE,               card.sentence());
-        fields.put(SENTENCE_WITH_FURIGANA, sentenceWithFurigana != null ? sentenceWithFurigana : card.sentence());
-        fields.put(TRANSLATION,            nlToBr(card.translation()));
+        fields.put(SENTENCE,               escape(card.sentence()));
+        fields.put(SENTENCE_WITH_FURIGANA, escape(sentenceWithFurigana != null ? sentenceWithFurigana : card.sentence()));
+        fields.put(TRANSLATION,            nlToBr(escape(card.translation())));
         fields.put(IMAGE,         "");  // to be filled with generated image later
 
         if (card.grammar() != null) {
-            fields.put(GRAMMAR_POINT,      card.grammar().title());
-            fields.put(GRAMMAR_DEFINITION, card.grammar().definition());
+            fields.put(GRAMMAR_POINT,      escape(card.grammar().title()));
+            fields.put(GRAMMAR_DEFINITION, escape(card.grammar().definition()));
+            // constructionHtml is the only field carrying intentional markup, so it is inserted as-is.
             String construction = (card.grammar().constructionHtml() != null && !card.grammar().constructionHtml().isBlank())
                     ? card.grammar().constructionHtml()
-                    : card.grammar().construction();
+                    : escape(card.grammar().construction());
             fields.put(GRAMMAR_CONSTRUCTION, construction);
         } else {
             fields.put(GRAMMAR_POINT,        "");
@@ -54,6 +55,20 @@ public class AnkiNoteMapper {
         return text.replace("\r\n", "<br>").replace("\n", "<br>");
     }
 
+    /**
+     * Escapes text destined for an Anki field. Every field of the note type is rendered as HTML, so a
+     * definition or translation containing {@code <}, {@code >} or {@code &} would otherwise corrupt
+     * the card — or inject markup, since this text comes from the AI and from user input.
+     * The sole exception is the grammar diagram, which is intentional markup validated beforehand.
+     */
+    private static String escape(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;")
+                   .replace("\"", "&quot;");
+    }
+
     private static String renderVocabularyHtml(AnkiCard card) {
         if (card.vocabulary() == null || card.vocabulary().isEmpty()) {
             return "";
@@ -63,16 +78,16 @@ public class AnkiNoteMapper {
             sb.append("<div class=\"vocab-item\">");
 
             sb.append("<div class=\"vocab-meta\">");
-            sb.append("<span class=\"vocab-word\">").append(item.dictionaryForm()).append("</span>");
+            sb.append("<span class=\"vocab-word\">").append(escape(item.dictionaryForm())).append("</span>");
             if (item.reading() != null && !item.reading().isBlank() && hasKanji(item.dictionaryForm())) {
-                sb.append("<span class=\"vocab-reading\">").append(item.reading()).append("</span>");
+                sb.append("<span class=\"vocab-reading\">").append(escape(item.reading())).append("</span>");
             }
             sb.append("<span class=\"word-type ").append(wordTypeCssClass(item.partOfSpeech())).append("\">")
               .append(wordTypeLabel(item.partOfSpeech()))
               .append("</span>");
             sb.append("</div>");
 
-            sb.append("<div class=\"vocab-definition\">").append(item.definition()).append("</div>");
+            sb.append("<div class=\"vocab-definition\">").append(escape(item.definition())).append("</div>");
             sb.append("</div>");
         }
         return sb.toString();
