@@ -2,6 +2,7 @@ package org.chelonix.anki.resource;
 
 import org.chelonix.anki.agent.GrammarAiService;
 import org.chelonix.anki.agent.GrammarDiagramAiService;
+import org.chelonix.anki.agent.GrammarDiagramSanitizer;
 import org.chelonix.anki.agent.TranslationAiService;
 import org.chelonix.anki.agent.VocabularyAiService;
 import org.chelonix.anki.card.AnkiCard;
@@ -103,7 +104,7 @@ public class CardResource {
         if (grammar == null || grammar.construction() == null) return grammar;
         try {
             String raw  = grammarDiagramService.generateDiagram(grammar.title(), grammar.construction());
-            String html = GrammarDiagramResource.sanitize(raw);
+            String html = GrammarDiagramSanitizer.sanitize(raw);
             if (html == null || html.isBlank()) return grammar;
             return new GrammarSection(grammar.title(), grammar.definition(), grammar.construction(), html);
         } catch (Exception e) {

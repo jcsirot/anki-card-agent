@@ -34,7 +34,9 @@ public class AnkiNoteMapper {
         if (card.grammar() != null) {
             fields.put(GRAMMAR_POINT,      escape(card.grammar().title()));
             fields.put(GRAMMAR_DEFINITION, escape(card.grammar().definition()));
-            // constructionHtml is the only field carrying intentional markup, so it is inserted as-is.
+            // constructionHtml is the only field carrying intentional markup. Callers validate it with
+            // GrammarDiagramSanitizer — on generation in CardResource, and again on the way in for a
+            // card edited in the browser — so it is inserted as-is here.
             String construction = (card.grammar().constructionHtml() != null && !card.grammar().constructionHtml().isBlank())
                     ? card.grammar().constructionHtml()
                     : escape(card.grammar().construction());
