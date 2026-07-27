@@ -71,7 +71,7 @@ public class CardResource {
             grammarFuture = CompletableFuture.completedFuture(null);
         } else {
             grammarFuture = executor
-                    .supplyAsync(() -> grammarService.generateGrammar(sentence, grammarPoint))
+                    .supplyAsync(() -> toGrammarSection(grammarService.generateGrammar(sentence, grammarPoint)))
                     .thenApplyAsync(this::enrichWithDiagram, executor)
                     .exceptionally(e -> {
                         LOG.errorf(e, "Grammar generation failed for point: %s", grammarPoint);
@@ -88,6 +88,15 @@ public class CardResource {
                 grammarFuture.join(),
                 vocabFuture.join()
         );
+    }
+
+    /**
+     * Widens the AI response into the domain record. {@code constructionHtml} is left null on purpose:
+     * it is filled by {@link #enrichWithDiagram} from validated output only.
+     */
+    private static GrammarSection toGrammarSection(GrammarAiService.GrammarResponse response) {
+        if (response == null) return null;
+        return new GrammarSection(response.title(), response.definition(), response.construction());
     }
 
     private GrammarSection enrichWithDiagram(GrammarSection grammar) {

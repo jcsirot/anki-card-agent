@@ -4,7 +4,6 @@ import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.V;
 import io.quarkiverse.langchain4j.RegisterAiService;
-import org.chelonix.anki.card.GrammarSection;
 
 /**
  * AI service that generates the grammar explanation for a given grammar point
@@ -42,8 +41,18 @@ public interface GrammarAiService {
             Sentence: {sentence}
             Grammar point: {grammarPoint}
             """)
-    GrammarSection generateGrammar(
+    GrammarResponse generateGrammar(
             @V("sentence") String sentence,
             @V("grammarPoint") String grammarPoint
     );
+
+    /**
+     * AI response shape for a grammar explanation.
+     * <p>
+     * Deliberately distinct from {@link org.chelonix.anki.card.GrammarSection}: the domain record also
+     * carries {@code constructionHtml}, which is produced server-side by {@link GrammarDiagramAiService}
+     * and validated before use. Exposing that field to this call would let the model emit unvalidated
+     * HTML that reaches the card whenever diagram generation fails.
+     */
+    record GrammarResponse(String title, String definition, String construction) {}
 }

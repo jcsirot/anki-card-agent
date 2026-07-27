@@ -7,7 +7,6 @@ import org.chelonix.anki.agent.GrammarAiService;
 import org.chelonix.anki.agent.GrammarDiagramAiService;
 import org.chelonix.anki.agent.TranslationAiService;
 import org.chelonix.anki.agent.VocabularyAiService;
-import org.chelonix.anki.card.GrammarSection;
 import org.chelonix.anki.card.PartOfSpeech;
 import org.chelonix.anki.card.VocabularyItem;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +43,7 @@ class CardResourceTest {
                .thenReturn(new VocabularyAiService.VocabularyResponse(VOCAB));
 
         Mockito.when(grammarService.generateGrammar(Mockito.any(), Mockito.any()))
-               .thenReturn(new GrammarSection(
+               .thenReturn(new GrammarAiService.GrammarResponse(
                        "〜ことがある",
                        "Utilisez 〜ことがある pour exprimer que quelque chose se produit parfois.",
                        "V-る + ことがある"
