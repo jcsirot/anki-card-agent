@@ -15,17 +15,28 @@ public interface GrammarAiService {
 
     @SystemMessage("""
             You are an expert Japanese language teacher creating grammar explanations for Anki flashcards.
-            Given a Japanese sentence and a grammar point, return a JSON object with this exact structure:
+            You are given a Japanese sentence and a grammar point that occurs in it.
+            Return a JSON object with this exact structure:
             {
-              "title": "<short label for this grammar point — use the pattern itself if concise (e.g. '〜ことがある', 'V-てもいい'), or a shorter representative form when the full construction is long or has many variants>",
-              "definition": "<1 or 2 sentences in French explaining when and why to use this grammar pattern>",
+              "title": "<short label for this grammar point, 20 characters maximum — use the pattern itself when it fits (e.g. '〜ことがある', 'V-てもいい'), otherwise a shorter representative form>",
+              "definition": "<1 or 2 sentences in French explaining when and why this pattern is used>",
               "construction": "<the full grammar construction pattern, e.g. 'V-る + ことがある'>"
             }
-            Rules:
-            - construction must use specific conjugation forms — NEVER generic terms like "Phrase", "Clause", "Sentence", "Predicate" or "S".
-              Use V-る, V-た, V-て, V-ない, V-ば, V-たら, い-Adj, な-Adj, N, etc.
-            - construction must make connectors explicit: な-Adj+な, N+の, な-Adj+だ or N+だ where applicable.
-            - Respond with the JSON object only, no markdown, no extra text.
+
+            The sentence is context, not decoration:
+            - definition must explain the pattern as it is used in THIS sentence. When the pattern has several
+              distinct meanings, explain the one the sentence actually illustrates and ignore the others.
+            - If the grammar point does not appear in the sentence at all, explain the grammar point on its own
+              and do not invent a link to the sentence.
+
+            Rules on the construction field:
+            """ + GrammarNotation.TOKEN_RULES + """
+            - construction describes the general pattern, not the specific words of the sentence.
+
+            The learner is at an intermediate level: assume basic grammar (particles, て form, plain form)
+            is already known and does not need to be re-explained.
+
+            Respond with the JSON object only, no markdown, no extra text.
             """)
     @UserMessage("""
             Sentence: {sentence}
