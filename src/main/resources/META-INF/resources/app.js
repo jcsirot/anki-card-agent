@@ -1,5 +1,6 @@
 import { initAnki, sendToAnki, checkModelExists, createAnkiModel, ankiTemplatesUpToDate, updateAnkiTemplates } from './anki.js';
 import { initConfigPage } from './config-page.js';
+import { buildImageSection, clearAttachedImage } from './card-image.js';
 import { checkAuth } from './auth.js';
 import { apiFetch } from './api-client.js';
 
@@ -213,8 +214,12 @@ analyzeBtn.addEventListener('click', async () => {
   }
 });
 
+// The attached image is dropped on the two explicit resets only, never in
+// restoreInitialView(): that one doubles as a helper when replaying a history
+// entry, where the image must survive.
 function resetAll() {
   restoreInitialView('');
+  clearAttachedImage();
   history.pushState({ step: 'initial' }, '');
 }
 
@@ -222,6 +227,7 @@ function resetAll() {
 resetBtn.addEventListener('click', () => {
   const sentence = sentenceInput.value.trim() || sentenceDisplay.textContent.trim();
   restoreInitialView(sentence);
+  clearAttachedImage();
   history.pushState({ step: 'initial', sentence }, '');
 });
 newCardBtn.addEventListener('click', resetAll);
@@ -371,6 +377,10 @@ async function renderResult(card) {
     displayClass: 'result-translation',
     multiline: true,
   }));
+
+  // Image section (optional) — placed like in the Anki back template:
+  // sentence, translation, image, grammar, vocabulary
+  resultContent.appendChild(buildImageSection());
 
   // Grammar section
   if (card.grammar) {
