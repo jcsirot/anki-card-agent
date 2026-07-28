@@ -66,8 +66,12 @@ export function buildImageSection() {
       return;
     }
 
-    const thumb = createEl('img', { class: 'result-image-thumb', src: previewUrl, alt: attachedFile.name });
-    const name  = createEl('span', { class: 'result-image-name' }, attachedFile.name);
+    const thumb = createEl('img', {
+      class: 'result-image-thumb', src: previewUrl, alt: attachedFile.name, title: 'Voir en grand',
+    });
+    thumb.addEventListener('click', openLightbox);
+
+    const name = createEl('span', { class: 'result-image-name' }, attachedFile.name);
 
     const replaceBtn = createEl('button', { class: 'btn-inline-edit', type: 'button', title: 'Remplacer' }, '✏️');
     replaceBtn.addEventListener('click', pickFile);
@@ -91,6 +95,37 @@ export function buildImageSection() {
 
   render();
   return section;
+}
+
+/**
+ * Open the attached image full size in an overlay.
+ * Closed by the close button, a click outside the image, or Escape; the key
+ * listener is bound to the document only while the overlay is open.
+ */
+function openLightbox() {
+  if (!attachedFile) return;
+
+  const overlay = createEl('div', {
+    class: 'image-lightbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': attachedFile.name,
+  });
+  const img      = createEl('img', { class: 'image-lightbox__img', src: previewUrl, alt: attachedFile.name });
+  const closeBtn = createEl('button', {
+    class: 'image-lightbox__close', type: 'button', title: 'Fermer', 'aria-label': 'Fermer',
+  }, '✕');
+
+  const close = () => {
+    document.removeEventListener('keydown', onKeydown);
+    overlay.remove();
+  };
+  const onKeydown = e => { if (e.key === 'Escape') close(); };
+
+  // Clicking the image itself must not close the overlay
+  overlay.addEventListener('click', e => { if (e.target !== img) close(); });
+  document.addEventListener('keydown', onKeydown);
+
+  overlay.append(img, closeBtn);
+  document.body.appendChild(overlay);
+  closeBtn.focus();
 }
 
 // ── DOM helper ────────────────────────────────────────────────
