@@ -19,7 +19,9 @@ import org.chelonix.anki.anki.AnkiFields;
 import org.chelonix.anki.anki.CreateModelParams;
 import org.chelonix.anki.anki.UpdateModelStylingParams;
 import org.chelonix.anki.anki.UpdateModelTemplatesParams;
+import org.chelonix.anki.agent.GrammarDiagramSanitizer;
 import org.chelonix.anki.card.AnkiCard;
+import org.chelonix.anki.card.GrammarSection;
 import org.chelonix.anki.userconfig.FileUserConfigStore;
 import org.chelonix.anki.userconfig.UserConfigStore;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -86,9 +88,34 @@ public class NotePayloadResource {
         String userDeckName = userConfigStore.get().load(userId).deckName();
         String effectiveDeck = (userDeckName != null && !userDeckName.isBlank()) ? userDeckName : defaultDeckName;
         String sentenceWithFurigana = morphologicalAnalyzer.annotateAnki(card.sentence());
-        var fields = AnkiNoteMapper.toFields(card, sentenceWithFurigana);
+        var fields = AnkiNoteMapper.toFields(withValidatedDiagram(card), sentenceWithFurigana);
         var note   = new AnkiNote(effectiveDeck, noteType, fields, List.of());
         return new AnkiConnectRequest<>("addNote", new AddNoteParams(note));
+    }
+
+    /**
+     * Re-validates the grammar diagram of a card coming from the browser.
+     * <p>
+     * The card posted here is not necessarily the one the server generated: the UI lets the user edit
+     * the diagram as raw HTML before sending. {@code constructionHtml} is the one field inserted into
+     * the note without escaping, so it is checked again here rather than trusted. A fragment that does
+     * not validate is dropped, and the mapper falls back to the plain-text construction.
+     */
+    private static AnkiCard withValidatedDiagram(AnkiCard card) {
+        var grammar = card.grammar();
+        if (grammar == null || grammar.constructionHtml() == null || grammar.constructionHtml().isBlank()) {
+            return card;
+        }
+        String validated = GrammarDiagramSanitizer.sanitize(grammar.constructionHtml());
+        if (validated.equals(grammar.constructionHtml())) return card;
+
+        return new AnkiCard(
+                card.sentence(),
+                card.translation(),
+                card.imagePrompt(),
+                new GrammarSection(grammar.title(), grammar.definition(), grammar.construction(),
+                        validated.isBlank() ? null : validated),
+                card.vocabulary());
     }
 
     @GET

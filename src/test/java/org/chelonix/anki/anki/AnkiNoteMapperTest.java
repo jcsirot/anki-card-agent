@@ -237,6 +237,66 @@ class AnkiNoteMapperTest {
         assertEquals("V-る + ことがある", AnkiNoteMapper.toFields(card, null).get(GRAMMAR_CONSTRUCTION));
     }
 
+    // ── HTML escaping of text fields ──────────────────────────────────────────
+
+    @Test
+    void toFields_escapesHtmlInTranslation() {
+        AnkiCard card = new AnkiCard("文。", "5 < 10 & \"vrai\"", "prompt", null, List.of());
+        Map<String, String> fields = AnkiNoteMapper.toFields(card, null);
+
+        assertEquals("5 &lt; 10 &amp; &quot;vrai&quot;", fields.get(TRANSLATION));
+    }
+
+    @Test
+    void toFields_escapesHtmlInTranslation_beforeConvertingNewlines() {
+        AnkiCard card = new AnkiCard("文。", "a < b\nc > d", "prompt", null, List.of());
+        Map<String, String> fields = AnkiNoteMapper.toFields(card, null);
+
+        assertEquals("a &lt; b<br>c &gt; d", fields.get(TRANSLATION));
+    }
+
+    @Test
+    void toFields_escapesHtmlInGrammarTitleAndDefinition() {
+        AnkiCard card = new AnkiCard(
+                "文。", "Phrase.", "prompt",
+                new GrammarSection("<b>titre</b>", "définition <script>", "V-る"),
+                List.of());
+        Map<String, String> fields = AnkiNoteMapper.toFields(card, null);
+
+        assertEquals("&lt;b&gt;titre&lt;/b&gt;", fields.get(GRAMMAR_POINT));
+        assertFalse(fields.get(GRAMMAR_DEFINITION).contains("<script>"));
+    }
+
+    @Test
+    void toFields_escapesHtmlInVocabularyDefinition() {
+        AnkiCard card = cardWith(new VocabularyItem("猫", "猫", "ねこ", PartOfSpeech.NOUN, "chat <domestique>"));
+        String html = AnkiNoteMapper.toFields(card, null).get(VOCABULARY);
+
+        assertTrue(html.contains("chat &lt;domestique&gt;"));
+        assertFalse(html.contains("<domestique>"));
+    }
+
+    @Test
+    void toFields_doesNotEscapeValidatedConstructionHtml() {
+        String diagram = "<div class=\"jp-grammar\"><span class=\"jp-pill\">V-る</span></div>";
+        AnkiCard card = new AnkiCard(
+                "文。", "Phrase.", "prompt",
+                new GrammarSection("〜こと", "def", "V-る + こと", diagram),
+                List.of());
+
+        assertEquals(diagram, AnkiNoteMapper.toFields(card, null).get(GRAMMAR_CONSTRUCTION));
+    }
+
+    @Test
+    void toFields_escapesRawConstruction_whenNoDiagramHtml() {
+        AnkiCard card = new AnkiCard(
+                "文。", "Phrase.", "prompt",
+                new GrammarSection("〜こと", "def", "V-る + <こと>"),
+                List.of());
+
+        assertEquals("V-る + &lt;こと&gt;", AnkiNoteMapper.toFields(card, null).get(GRAMMAR_CONSTRUCTION));
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private static AnkiCard cardWithGrammar() {

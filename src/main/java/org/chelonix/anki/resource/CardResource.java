@@ -2,6 +2,7 @@ package org.chelonix.anki.resource;
 
 import org.chelonix.anki.agent.GrammarAiService;
 import org.chelonix.anki.agent.GrammarDiagramAiService;
+import org.chelonix.anki.agent.GrammarDiagramSanitizer;
 import org.chelonix.anki.agent.TranslationAiService;
 import org.chelonix.anki.agent.VocabularyAiService;
 import org.chelonix.anki.card.AnkiCard;
@@ -71,7 +72,7 @@ public class CardResource {
             grammarFuture = CompletableFuture.completedFuture(null);
         } else {
             grammarFuture = executor
-                    .supplyAsync(() -> grammarService.generateGrammar(sentence, grammarPoint))
+                    .supplyAsync(() -> toGrammarSection(grammarService.generateGrammar(sentence, grammarPoint)))
                     .thenApplyAsync(this::enrichWithDiagram, executor)
                     .exceptionally(e -> {
                         LOG.errorf(e, "Grammar generation failed for point: %s", grammarPoint);
@@ -90,11 +91,20 @@ public class CardResource {
         );
     }
 
+    /**
+     * Widens the AI response into the domain record. {@code constructionHtml} is left null on purpose:
+     * it is filled by {@link #enrichWithDiagram} from validated output only.
+     */
+    private static GrammarSection toGrammarSection(GrammarAiService.GrammarResponse response) {
+        if (response == null) return null;
+        return new GrammarSection(response.title(), response.definition(), response.construction());
+    }
+
     private GrammarSection enrichWithDiagram(GrammarSection grammar) {
         if (grammar == null || grammar.construction() == null) return grammar;
         try {
             String raw  = grammarDiagramService.generateDiagram(grammar.title(), grammar.construction());
-            String html = GrammarDiagramResource.sanitize(raw);
+            String html = GrammarDiagramSanitizer.sanitize(raw);
             if (html == null || html.isBlank()) return grammar;
             return new GrammarSection(grammar.title(), grammar.definition(), grammar.construction(), html);
         } catch (Exception e) {

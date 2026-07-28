@@ -8,6 +8,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import org.chelonix.anki.agent.GrammarDiagramAiService;
+import org.chelonix.anki.agent.GrammarDiagramSanitizer;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -32,20 +33,6 @@ public class GrammarDiagramResource {
     )
     public DiagramResponse generate(DiagramRequest request) {
         String raw = diagramService.generateDiagram(request.title(), request.construction());
-        return new DiagramResponse(sanitize(raw));
-    }
-
-    /**
-     * Strips markdown code fences that the model sometimes emits, and validates
-     * that the result is a jp-grammar fragment. Returns empty string on failure.
-     */
-    static String sanitize(String raw) {
-        if (raw == null || raw.isBlank()) return "";
-        String s = raw.strip();
-        if (s.startsWith("```")) {
-            s = s.replaceFirst("^```[a-zA-Z]*\\n?", "").replaceFirst("(?s)```\\s*$", "").strip();
-        }
-        if (!s.startsWith("<div") || !s.contains("jp-grammar")) return "";
-        return s;
+        return new DiagramResponse(GrammarDiagramSanitizer.sanitize(raw));
     }
 }
