@@ -563,6 +563,21 @@ input[type="text"]:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 8px;
+  border: 1.5px dashed transparent;
+  border-radius: 10px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+/* Drop target feedback, driven by the depth counter in card-image.js */
+.result-image-body--dragover {
+  background: #eef2ff;
+  border-color: #0f3460;
+}
+
+.result-image-hint {
+  font-size: 0.8rem;
+  color: #aaa;
 }
 
 .result-image-add {

@@ -11,16 +11,24 @@
 let attachedFile = null;
 let previewUrl   = null;
 
+// The section is rebuilt on every renderResult(); these point at the live one so
+// the document-level paste handler can refresh it without being re-registered.
+let activeSection = null;
+let activeRender  = null;
+
 /** Release the current object URL, if any. Every file swap must go through here. */
 function releasePreview() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
 }
 
-function setFile(file) {
+/** Single entry point for the three acquisition paths: picker, paste and drop. */
+function attachImageFile(file) {
+  if (!isImage(file)) return;
   releasePreview();
-  attachedFile = file ?? null;
-  previewUrl   = attachedFile ? URL.createObjectURL(attachedFile) : null;
+  attachedFile = file;
+  previewUrl   = URL.createObjectURL(file);
+  activeRender?.();
 }
 
 /** @returns {File|null} the image attached to the card, if any. */
@@ -62,7 +70,8 @@ export function buildImageSection() {
     if (!attachedFile) {
       const addBtn = createEl('button', { class: 'result-image-add', type: 'button' }, '＋ Ajouter une image');
       addBtn.addEventListener('click', pickFile);
-      body.appendChild(addBtn);
+      const hint = createEl('span', { class: 'result-image-hint' }, 'ou glissez-la ici, ou collez-la (Ctrl+V)');
+      body.append(addBtn, hint);
       return;
     }
 
@@ -86,15 +95,45 @@ export function buildImageSection() {
   };
 
   fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (file) setFile(file);
+    attachImageFile(fileInput.files?.[0]);
     // Reset so picking the same file again still fires a change event
     fileInput.value = '';
-    render();
   });
 
+  enableDropZone(body);
+
+  activeSection = section;
+  activeRender  = render;
   render();
   return section;
+}
+
+/**
+ * Turn the section body into a drop target.
+ * dragenter/dragleave also fire when moving over child elements, so the visual
+ * state is driven by a depth counter rather than by the events alone.
+ */
+function enableDropZone(body) {
+  let depth = 0;
+
+  const setDragging = on => body.classList.toggle('result-image-body--dragover', on);
+
+  body.addEventListener('dragenter', e => {
+    e.preventDefault();
+    depth++;
+    setDragging(true);
+  });
+  body.addEventListener('dragover', e => e.preventDefault());
+  body.addEventListener('dragleave', () => {
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) setDragging(false);
+  });
+  body.addEventListener('drop', e => {
+    e.preventDefault();
+    depth = 0;
+    setDragging(false);
+    attachImageFile(firstImageFile(e.dataTransfer));
+  });
 }
 
 /**
@@ -126,6 +165,53 @@ function openLightbox() {
   overlay.append(img, closeBtn);
   document.body.appendChild(overlay);
   closeBtn.focus();
+}
+
+// ── Clipboard & drag guards, registered once for the whole module ──
+
+// Ctrl+V anywhere on the page attaches the image, as long as the section is on
+// screen and the caret is not in a text field — pasting text must keep working.
+document.addEventListener('paste', e => {
+  if (!activeSection?.isConnected) return;
+  if (isTextEntry(e.target)) return;
+
+  const file = firstImageFile(e.clipboardData);
+  if (!file) return;
+
+  e.preventDefault();
+  attachImageFile(file);
+});
+
+// Without this, a file dropped next to the zone is opened by the browser, which
+// navigates away and destroys the generated card.
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => e.preventDefault());
+
+// ── Helpers ───────────────────────────────────────────────────
+
+function isImage(file) {
+  return !!file && file.type.startsWith('image/');
+}
+
+function isTextEntry(target) {
+  return target instanceof Element && !!target.closest('input, textarea, [contenteditable]');
+}
+
+/**
+ * First image in a DataTransfer, from either a paste or a drop.
+ * Falls back to `items`, which is the only place Safari has historically exposed
+ * a pasted image.
+ */
+function firstImageFile(dataTransfer) {
+  if (!dataTransfer) return null;
+
+  const fromFiles = [...(dataTransfer.files ?? [])].find(isImage);
+  if (fromFiles) return fromFiles;
+
+  return [...(dataTransfer.items ?? [])]
+    .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+    .map(item => item.getAsFile())
+    .find(Boolean) ?? null;
 }
 
 // ── DOM helper ────────────────────────────────────────────────
