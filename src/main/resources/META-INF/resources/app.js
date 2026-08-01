@@ -1,6 +1,6 @@
 import { initAnki, sendToAnki, checkModelExists, createAnkiModel, ankiTemplatesUpToDate, updateAnkiTemplates } from './anki.js';
 import { initConfigPage } from './config-page.js';
-import { buildImageSection, clearAttachedImage } from './card-image.js';
+import { buildImageSection, clearAttachedImage, getAttachedImage } from './card-image.js';
 import { checkAuth } from './auth.js';
 import { apiFetch } from './api-client.js';
 
@@ -338,7 +338,7 @@ sendAnkiBtn.addEventListener('click', async () => {
   resultSection.querySelectorAll('.error').forEach(el => el.remove());
 
   try {
-    const noteId = await sendToAnki(lastGeneratedCard);
+    const noteId = await sendToAnki(lastGeneratedCard, getAttachedImage());
     sendAnkiBtn.textContent = `✓ Ajouté (#${noteId})`;
     sendAnkiBtn.classList.add('btn-generate--success');
     newCardBtn.classList.remove('hidden');
