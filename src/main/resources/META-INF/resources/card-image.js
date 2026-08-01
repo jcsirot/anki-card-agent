@@ -1,3 +1,5 @@
+import { prepareImage, formatSize } from './image-file.js';
+
 // ── card-image.js — optional image attached to the generated card ──
 // The image is held here as a File object and never travels through the server:
 // it is encoded into the AnkiConnect payload by the browser at send time.
@@ -10,6 +12,9 @@
 
 let attachedFile = null;
 let previewUrl   = null;
+let imageMeta    = null;  // { resized, width, height } of the attached image
+let errorMessage = null;
+let busy         = false;
 
 // The section is rebuilt on every renderResult(); these point at the live one so
 // the document-level paste handler can refresh it without being re-registered.
@@ -22,13 +27,30 @@ function releasePreview() {
   previewUrl = null;
 }
 
-/** Single entry point for the three acquisition paths: picker, paste and drop. */
-function attachImageFile(file) {
-  if (!isImage(file)) return;
-  releasePreview();
-  attachedFile = file;
-  previewUrl   = URL.createObjectURL(file);
+/**
+ * Single entry point for the three acquisition paths: picker, paste and drop.
+ * Validation and downscaling happen in image-file.js; a refused file leaves any
+ * previously attached image untouched and only surfaces a message.
+ */
+async function attachImageFile(file) {
+  if (!file || busy) return;
+
+  errorMessage = null;
+  busy = true;
   activeRender?.();
+
+  try {
+    const { file: prepared, resized, width, height } = await prepareImage(file);
+    releasePreview();
+    attachedFile = prepared;
+    previewUrl   = URL.createObjectURL(prepared);
+    imageMeta    = { resized, width, height };
+  } catch (err) {
+    errorMessage = err.message;
+  } finally {
+    busy = false;
+    activeRender?.();
+  }
 }
 
 /** @returns {File|null} the image attached to the card, if any. */
@@ -40,6 +62,8 @@ export function getAttachedImage() {
 export function clearAttachedImage() {
   releasePreview();
   attachedFile = null;
+  imageMeta    = null;
+  errorMessage = null;
 }
 
 /**
@@ -59,13 +83,29 @@ export function buildImageSection() {
   const body = createEl('div', { class: 'result-image-body' });
   section.appendChild(body);
 
-  const fileInput = createEl('input', { type: 'file', accept: 'image/*', class: 'result-image-input' });
+  const errorEl = createEl('p', { class: 'error result-image-error hidden' });
+  section.appendChild(errorEl);
+
+  const fileInput = createEl('input', {
+    type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'result-image-input',
+  });
   section.appendChild(fileInput);
 
   const pickFile = () => fileInput.click();
 
+  const renderError = () => {
+    errorEl.textContent = errorMessage ?? '';
+    errorEl.classList.toggle('hidden', !errorMessage);
+  };
+
   const render = () => {
     body.innerHTML = '';
+    renderError();
+
+    if (busy) {
+      body.appendChild(createEl('span', { class: 'result-image-busy' }, '⏳ Traitement de l’image…'));
+      return;
+    }
 
     if (!attachedFile) {
       const addBtn = createEl('button', { class: 'result-image-add', type: 'button' }, '＋ Ajouter une image');
@@ -80,7 +120,12 @@ export function buildImageSection() {
     });
     thumb.addEventListener('click', openLightbox);
 
-    const name = createEl('span', { class: 'result-image-name' }, attachedFile.name);
+    // Downscaling is invisible on a 96px thumbnail — spell it out rather than
+    // silently handing Anki a different image than the one that was picked.
+    const label = imageMeta?.resized
+      ? `${attachedFile.name} · ${imageMeta.width}×${imageMeta.height} · ${formatSize(attachedFile.size)}`
+      : attachedFile.name;
+    const name = createEl('span', { class: 'result-image-name' }, label);
 
     const replaceBtn = createEl('button', { class: 'btn-inline-edit', type: 'button', title: 'Remplacer' }, '✏️');
     replaceBtn.addEventListener('click', pickFile);
@@ -132,7 +177,7 @@ function enableDropZone(body) {
     e.preventDefault();
     depth = 0;
     setDragging(false);
-    attachImageFile(firstImageFile(e.dataTransfer));
+    attachImageFile(firstFile(e.dataTransfer));
   });
 }
 
@@ -175,7 +220,7 @@ document.addEventListener('paste', e => {
   if (!activeSection?.isConnected) return;
   if (isTextEntry(e.target)) return;
 
-  const file = firstImageFile(e.clipboardData);
+  const file = firstFile(e.clipboardData);
   if (!file) return;
 
   e.preventDefault();
@@ -189,27 +234,25 @@ document.addEventListener('drop', e => e.preventDefault());
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function isImage(file) {
-  return !!file && file.type.startsWith('image/');
-}
-
 function isTextEntry(target) {
   return target instanceof Element && !!target.closest('input, textarea, [contenteditable]');
 }
 
 /**
- * First image in a DataTransfer, from either a paste or a drop.
+ * First file in a DataTransfer, from either a paste or a drop.
+ * The type is not filtered here on purpose: prepareImage() rejects unsupported
+ * files with a message, which beats a drop that silently does nothing.
  * Falls back to `items`, which is the only place Safari has historically exposed
  * a pasted image.
  */
-function firstImageFile(dataTransfer) {
+function firstFile(dataTransfer) {
   if (!dataTransfer) return null;
 
-  const fromFiles = [...(dataTransfer.files ?? [])].find(isImage);
+  const fromFiles = [...(dataTransfer.files ?? [])][0];
   if (fromFiles) return fromFiles;
 
   return [...(dataTransfer.items ?? [])]
-    .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+    .filter(item => item.kind === 'file')
     .map(item => item.getAsFile())
     .find(Boolean) ?? null;
 }

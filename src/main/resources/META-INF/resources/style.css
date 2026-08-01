@@ -580,6 +580,15 @@ input[type="text"]:disabled {
   color: #aaa;
 }
 
+.result-image-busy {
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.result-image-error {
+  margin-top: 6px;
+}
+
 .result-image-add {
   padding: 6px 12px;
   font-size: 0.85rem;
