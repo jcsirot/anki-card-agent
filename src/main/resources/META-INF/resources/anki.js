@@ -6,6 +6,11 @@ import { apiFetch } from './api-client.js';
 
 let _ankiConnectUrl = 'http://localhost:8765';
 
+// Note field AnkiConnect fills with the <img> tag when a picture is attached.
+// Source of truth is AnkiFields.IMAGE server-side: renaming it there without
+// updating this constant would silently stop images from reaching Anki.
+const IMAGE_FIELD = 'Image';
+
 /**
  * Fetch AnkiConnect URL from the server config.
  * Call once on page load before using sendToAnki().
@@ -28,10 +33,12 @@ export async function initAnki() {
  * 2. POSTs the payload directly to AnkiConnect from the browser.
  *
  * @param {object} card  – the AnkiCard object (as returned by /api/cards)
+ * @param {File|null} [image] – optional image to attach; AnkiConnect writes it to
+ *                              collection.media and fills the Image field itself
  * @returns {Promise<number>} the new Anki note ID
  * @throws {Error} with a human-readable message on failure
  */
-export async function sendToAnki(card) {
+export async function sendToAnki(card, image = null) {
   // Step 1: server builds the AnkiConnect-ready payload (deck name resolved server-side)
   const payloadRes = await apiFetch('/api/anki/note-payload', {
     method: 'POST',
@@ -45,7 +52,17 @@ export async function sendToAnki(card) {
 
   const payload = await payloadRes.json();
 
-  // Step 2: browser sends directly to AnkiConnect
+  // Step 2: attach the image, if any. The server leaves the Image field empty on
+  // purpose — AnkiConnect stores the media file and fills the field itself.
+  if (image) {
+    payload.params.note.picture = [{
+      data:     await toBase64(image),
+      filename: mediaFilenameFor(image),
+      fields:   [IMAGE_FIELD],
+    }];
+  }
+
+  // Step 3: browser sends directly to AnkiConnect
   let ankiRes;
   try {
     ankiRes = await fetch(_ankiConnectUrl, {
@@ -75,6 +92,39 @@ export async function sendToAnki(card) {
   }
 
   return ankiData.result; // note ID (number)
+}
+
+/**
+ * Base64 payload of a file, without the `data:<type>;base64,` prefix.
+ * Goes through FileReader rather than btoa(String.fromCharCode(...bytes)), which
+ * blows the call stack on files of a few hundred kilobytes.
+ *
+ * @param {File} file
+ * @returns {Promise<string>}
+ */
+function toBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload  = () => resolve(String(reader.result).split(',', 2)[1] ?? '');
+    reader.onerror = () => reject(new Error("Impossible de lire l'image à envoyer."));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Unique name for the file in collection.media.
+ * Anki indexes media by name, and a pasted image is almost always called
+ * image.png — reusing it would make one card display another card's picture.
+ *
+ * @param {File} file
+ * @returns {string}
+ */
+function mediaFilenameFor(file) {
+  // WebP reaches here untouched when it was already small enough to skip
+  // re-encoding, so the extension is derived from the type rather than assumed.
+  const ext    = { 'image/png': 'png', 'image/webp': 'webp' }[file.type] ?? 'jpg';
+  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `anki-card-agent-${unique}.${ext}`;
 }
 
 /**

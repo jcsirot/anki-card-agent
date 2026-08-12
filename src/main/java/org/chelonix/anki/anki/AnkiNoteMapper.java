@@ -29,7 +29,10 @@ public class AnkiNoteMapper {
         fields.put(SENTENCE,               escape(card.sentence()));
         fields.put(SENTENCE_WITH_FURIGANA, escape(sentenceWithFurigana != null ? sentenceWithFurigana : card.sentence()));
         fields.put(TRANSLATION,            nlToBr(escape(card.translation())));
-        fields.put(IMAGE,         "");  // to be filled with generated image later
+        // Left empty on purpose: when the browser attaches an image it passes it to
+        // AnkiConnect as a `picture` entry targeting this field, and AnkiConnect writes
+        // the <img> tag itself. The image never reaches the server.
+        fields.put(IMAGE, "");
 
         if (card.grammar() != null) {
             fields.put(GRAMMAR_POINT,      escape(card.grammar().title()));
