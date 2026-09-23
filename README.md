@@ -36,7 +36,8 @@ Backed by Google Gemini AI — deployed on Google Cloud Run at [anki.chelonix.or
 - **Google authentication** — only allowlisted email addresses can access the app
 - **User config** persisted per user (deck name) — file-based locally, Firestore in production
 - **Personal text library** persisted per user (file locally, Firestore in production)
-- **Dynamic reader tabs** — open multiple library texts, each in its own closable tab
+- **Mangas tab** — Chromium-based browsers can open local `.mokuro` volumes from a selected folder, with OCR overlays rendered over the page image; the native path is kept in IndexedDB when available, with a session-only folder-selection fallback
+- **Dynamic reader tabs** — open multiple library texts and local Mokuro volumes, each in its own closable tab
 - **Progressive web UI** served by Quarkus
 
 ---
@@ -88,6 +89,7 @@ flowchart TD
     UI -->|"4. note-payload"| NPR
     UI -->|"library CRUD + open text"| LR
     UI -->|"reader pagination"| RR
+    UI -->|"local Mokuro folder + page images"| Mokuro["Mokuro reader\n(File System Access + IndexedDB)"]
     NPR --> NM
     NPR --> MA
     NPR --> UCS
@@ -128,6 +130,9 @@ Files located in `src/main/resources/META-INF/resources/`.
 | `tabs.js` | Fixed + dynamic tab management |
 | `library.js` | Library UI (list, import, open in reader) |
 | `reader.js` | Reader UI (analysis cache, settings, pagination, per-tab state) |
+| `mokuro-format.js` | Mokuro JSON validation, safe relative paths and OCR overlay geometry |
+| `mokuro-store.js` | Browser-only IndexedDB metadata and File System Access helpers for local Mokuro volumes |
+| `mokuro-reader.js` | Local Mokuro page rendering, image loading and OCR overlays |
 | `anki.js` | Dedicated module for sending notes to AnkiConnect (called from the browser) |
 | `auth.js` | `checkAuth()` — calls `/api/auth/me`, redirects to `/` on 401/403/opaqueredirect |
 | `api-client.js` | `apiFetch()` wrapper — detects expired sessions (401/403/opaqueredirect) and redirects to login |

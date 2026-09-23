@@ -1,4 +1,13 @@
 import { apiFetch } from './api-client.js';
+import { parseMokuro } from './mokuro-format.js';
+import {
+    deleteLocalVolume,
+    getLocalVolume,
+    listLocalVolumes,
+    saveLocalVolume,
+    scanMokuroFiles,
+    supportsLocalMokuro,
+} from './mokuro-store.js';
 
 let initialized = false;
 
@@ -12,6 +21,13 @@ let titleInputEl;
 let tagsInputEl;
 let importBtnEl;
 let importStatusEl;
+let mokuroPickBtnEl;
+let mokuroFolderInputEl;
+let mokuroFileSelectEl;
+let mokuroImportBtnEl;
+let mokuroStatusEl;
+let mokuroEmptyEl;
+let mokuroListEl;
 let deleteModalEl;
 let deleteModalMessageEl;
 let deleteCancelBtnEl;
@@ -19,6 +35,9 @@ let deleteConfirmBtnEl;
 let toastEl;
 let pendingDeleteText = null;
 let toastTimerId = null;
+let selectedMokuroDirectory = null;
+let selectedMokuroFiles = [];
+let selectedMokuroBrowserFiles = new Map();
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
     dateStyle: 'medium',
@@ -38,6 +57,13 @@ export function initLibrary() {
     tagsInputEl = document.getElementById('library-tags-input');
     importBtnEl = document.getElementById('library-import-btn');
     importStatusEl = document.getElementById('library-import-status');
+    mokuroPickBtnEl = document.getElementById('library-mokuro-pick-btn');
+    mokuroFolderInputEl = document.getElementById('library-mokuro-folder-input');
+    mokuroFileSelectEl = document.getElementById('library-mokuro-file-select');
+    mokuroImportBtnEl = document.getElementById('library-mokuro-import-btn');
+    mokuroStatusEl = document.getElementById('library-mokuro-status');
+    mokuroEmptyEl = document.getElementById('library-mokuro-empty');
+    mokuroListEl = document.getElementById('library-mokuro-list');
     deleteModalEl = document.getElementById('library-delete-modal');
     deleteModalMessageEl = document.getElementById('library-delete-modal-message');
     deleteCancelBtnEl = document.getElementById('library-delete-cancel-btn');
@@ -47,6 +73,10 @@ export function initLibrary() {
     fileInputEl.addEventListener('change', onFileSelected);
     importBtnEl.addEventListener('click', importSelectedFile);
     listEl.addEventListener('click', onLibraryListClick);
+    mokuroPickBtnEl.addEventListener('click', chooseMokuroDirectory);
+    mokuroFolderInputEl.addEventListener('change', onMokuroFolderSelected);
+    mokuroImportBtnEl.addEventListener('click', importSelectedMokuro);
+    mokuroListEl.addEventListener('click', onMokuroListClick);
     deleteCancelBtnEl.addEventListener('click', closeDeleteModal);
     deleteConfirmBtnEl.addEventListener('click', confirmDeleteText);
     deleteModalEl.addEventListener('click', event => {
@@ -57,6 +87,10 @@ export function initLibrary() {
     document.addEventListener('keydown', onDeleteModalKeyDown);
 
     initialized = true;
+    if (!supportsLocalMokuro()) {
+        mokuroPickBtnEl.disabled = true;
+        showMokuroStatus('La lecture locale de Mokuro n’est pas disponible dans ce navigateur.', true);
+    }
 }
 
 export async function refreshLibrary() {
@@ -72,6 +106,17 @@ export async function refreshLibrary() {
         renderList(texts);
     } catch (err) {
         showError(err.message);
+    }
+
+    await refreshMokuroLibrary();
+}
+
+export async function refreshMokuroLibrary() {
+    if (!initialized) initLibrary();
+    try {
+        renderMokuroList(await listLocalVolumes());
+    } catch (err) {
+        showMokuroStatus(err.message || 'Impossible de charger les volumes Mokuro locaux.', true);
     }
 }
 
@@ -140,6 +185,12 @@ function showError(message) {
     errorEl.classList.remove('hidden');
     emptyEl.classList.add('hidden');
     listEl.classList.add('hidden');
+}
+
+function showMokuroStatus(message, isError) {
+    mokuroStatusEl.textContent = isError ? `Erreur : ${message}` : message;
+    mokuroStatusEl.classList.toggle('library-status--error', isError);
+    mokuroStatusEl.classList.remove('hidden');
 }
 
 function renderList(texts) {
@@ -245,6 +296,224 @@ async function onLibraryListClick(event) {
     openDeleteModal(deleteBtn);
 }
 
+async function chooseMokuroDirectory() {
+    if (!supportsLocalMokuro()) {
+        showMokuroStatus('La lecture locale de Mokuro n’est pas disponible dans ce navigateur.', true);
+        return;
+    }
+    if (typeof window.showDirectoryPicker !== 'function') {
+        mokuroFolderInputEl.click();
+        return;
+    }
+
+    mokuroPickBtnEl.disabled = true;
+    showMokuroStatus('Analyse du dossier…', false);
+    try {
+        selectedMokuroDirectory = await window.showDirectoryPicker({ mode: 'read' });
+        selectedMokuroBrowserFiles = new Map();
+        const files = await scanMokuroFiles(selectedMokuroDirectory);
+        selectedMokuroFiles = [];
+
+        for (const file of files) {
+            try {
+                const raw = await (await file.handle.getFile()).text();
+                const document = parseMokuro(raw, file.path);
+                selectedMokuroFiles.push({ ...file, document });
+            } catch {
+                // Invalid volumes are omitted; a useful error is shown if none remain.
+            }
+        }
+
+        if (selectedMokuroFiles.length === 0) {
+            throw new Error('Aucun fichier Mokuro valide n’a été trouvé dans ce dossier.');
+        }
+
+        prepareMokuroSelection();
+    } catch (err) {
+        if (err?.name === 'AbortError') {
+            showMokuroStatus('Sélection annulée.', false);
+        } else {
+            showMokuroStatus(err.message || 'Impossible de lire ce dossier.', true);
+        }
+        resetMokuroSelection();
+    } finally {
+        mokuroPickBtnEl.disabled = false;
+    }
+}
+
+async function onMokuroFolderSelected() {
+    const files = [...(mokuroFolderInputEl.files || [])];
+    selectedMokuroDirectory = null;
+    selectedMokuroFiles = [];
+    selectedMokuroBrowserFiles = new Map(
+        files
+            .filter(file => file.webkitRelativePath)
+            .map(file => [file.webkitRelativePath, file])
+    );
+    showMokuroStatus('Analyse du dossier…', false);
+    try {
+        for (const file of files) {
+            if (!file.name.toLowerCase().endsWith('.mokuro')) continue;
+            try {
+                const document = parseMokuro(await file.text(), file.webkitRelativePath || file.name);
+                selectedMokuroFiles.push({
+                    name: file.name,
+                    path: file.webkitRelativePath || file.name,
+                    file,
+                    document,
+                });
+            } catch {
+                // Invalid volumes are omitted; a useful error is shown if none remain.
+            }
+        }
+        if (selectedMokuroFiles.length === 0) {
+            throw new Error('Aucun fichier Mokuro valide n’a été trouvé dans ce dossier.');
+        }
+        prepareMokuroSelection();
+    } catch (err) {
+        showMokuroStatus(err.message || 'Impossible de lire ce dossier.', true);
+        resetMokuroSelection();
+    }
+}
+
+function prepareMokuroSelection() {
+    mokuroFileSelectEl.innerHTML = selectedMokuroFiles.map((file, index) =>
+        `<option value="${index}">${escapeHtml(file.document.title)} — ${escapeHtml(file.path)}</option>`
+    ).join('');
+    mokuroFileSelectEl.classList.toggle('hidden', selectedMokuroFiles.length < 2);
+    mokuroImportBtnEl.classList.remove('hidden');
+    showMokuroStatus(
+        `${selectedMokuroFiles.length} volume${selectedMokuroFiles.length > 1 ? 's' : ''} trouvé${selectedMokuroFiles.length > 1 ? 's' : ''}.`,
+        false
+    );
+}
+
+function resetMokuroSelection() {
+    selectedMokuroDirectory = null;
+    selectedMokuroFiles = [];
+    selectedMokuroBrowserFiles = new Map();
+    mokuroFolderInputEl.value = '';
+    mokuroFileSelectEl.classList.add('hidden');
+    mokuroImportBtnEl.classList.add('hidden');
+}
+
+async function importSelectedMokuro() {
+    const index = Number.parseInt(mokuroFileSelectEl.value || '0', 10);
+    const selected = selectedMokuroFiles[index];
+    if (!selected) {
+        showMokuroStatus('Choisissez d’abord un dossier Mokuro.', true);
+        return;
+    }
+
+    mokuroImportBtnEl.disabled = true;
+    try {
+        const volume = {
+            id: crypto.randomUUID(),
+            title: selected.document.title,
+            volume: selected.document.volume,
+            mokuroPath: selected.path,
+            directoryHandle: selectedMokuroDirectory,
+            pageCount: selected.document.pages.length,
+            lastPage: 0,
+            titleUuid: selected.document.titleUuid,
+            volumeUuid: selected.document.volumeUuid,
+        };
+        if (!selectedMokuroDirectory) {
+            volume.files = selectedMokuroBrowserFiles;
+        }
+        const savedVolume = await saveLocalVolume(volume);
+        showMokuroStatus(
+            selectedMokuroDirectory
+                ? 'Volume Mokuro ajouté à la bibliothèque.'
+                : 'Volume Mokuro ajouté pour cette session ; il faudra le resélectionner après rechargement.',
+            false
+        );
+        await refreshMokuroLibrary();
+        openMokuroVolume(savedVolume);
+    } catch (err) {
+        showMokuroStatus(err.message || 'Impossible d’ajouter ce volume Mokuro.', true);
+    } finally {
+        mokuroImportBtnEl.disabled = false;
+    }
+}
+
+function renderMokuroList(volumes) {
+        if (!Array.isArray(volumes) || volumes.length === 0) {
+            mokuroEmptyEl.classList.remove('hidden');
+            mokuroListEl.classList.add('hidden');
+            mokuroListEl.innerHTML = '';
+            return;
+        }
+
+        mokuroEmptyEl.classList.add('hidden');
+        mokuroListEl.classList.remove('hidden');
+        mokuroListEl.innerHTML = volumes
+            .sort((left, right) => String(left.title).localeCompare(String(right.title), 'fr'))
+            .map(renderMokuroItem)
+            .join('');
+    }
+
+    function renderMokuroItem(volume) {
+        const title = escapeHtml(volume.title || volume.volume || 'Mokuro');
+        const volumeId = escapeHtml(volume.id || '');
+        const path = escapeHtml(volume.mokuroPath || '');
+        const page = Number.isInteger(volume.lastPage) ? volume.lastPage + 1 : 1;
+        return `
+            <article class="library-item" data-mokuro-id="${volumeId}">
+                <h3 class="library-item-title">🖼️ ${title}</h3>
+                <div class="library-item-meta">${path} · dernière page : ${page}</div>
+                <div class="library-item-actions">
+                    <button class="btn-secondary btn-sm library-mokuro-open-btn" data-mokuro-open-id="${volumeId}">
+                        Lire
+                    </button>
+                    <button
+                        class="btn-sm library-delete-btn"
+                        data-mokuro-delete-id="${volumeId}"
+                        data-delete-title="${title}"
+                        title="Supprimer ce volume"
+                        aria-label="Supprimer ${title}"
+                    >
+                        🗑️
+                    </button>
+                </div>
+            </article>
+        `;
+    }
+
+    async function onMokuroListClick(event) {
+        const openBtn = event.target.closest('[data-mokuro-open-id]');
+        if (openBtn) {
+            const volumeId = openBtn.dataset.mokuroOpenId;
+            const volume = await getLocalVolume(volumeId);
+            if (volume) openMokuroVolume(volume);
+            return;
+        }
+
+        const deleteBtn = event.target.closest('[data-mokuro-delete-id]');
+        if (!deleteBtn) return;
+        const article = deleteBtn.closest('.library-item');
+        const volumeId = deleteBtn.dataset.mokuroDeleteId;
+        if (!volumeId || !article) return;
+
+        pendingDeleteText = {
+            kind: 'mokuro',
+            textId: volumeId,
+            title: deleteBtn.dataset.deleteTitle || 'Mokuro',
+            article,
+        };
+        deleteModalMessageEl.textContent = `Supprimer le volume ${pendingDeleteText.title}`;
+        deleteModalEl.classList.remove('hidden');
+        deleteConfirmBtnEl.focus();
+    }
+
+    function openMokuroVolume(volume) {
+        if (typeof window.__ankiOpenMokuroTab !== 'function') {
+            showMokuroStatus('Le lecteur Mokuro n’est pas disponible.', true);
+            return;
+        }
+        window.__ankiOpenMokuroTab(volume);
+    }
+
 async function openLibraryTextInReader(textId, openBtn) {
     if (!textId) return;
 
@@ -305,11 +574,23 @@ function closeDeleteModal() {
 async function confirmDeleteText() {
     if (!pendingDeleteText) return;
 
-    const { textId, title, article } = pendingDeleteText;
+    const { kind, textId, title, article } = pendingDeleteText;
     deleteConfirmBtnEl.disabled = true;
     deleteCancelBtnEl.disabled = true;
 
     try {
+        if (kind === 'mokuro') {
+            await deleteLocalVolume(textId);
+            article.remove();
+            syncMokuroEmptyState();
+            document.dispatchEvent(new CustomEvent('library:mokuro-deleted', {
+                detail: { volumeId: textId },
+            }));
+            showToast(`Volume supprimé : ${title}`, false);
+            closeDeleteModal();
+            return;
+        }
+
         const res = await apiFetch(`/api/library/texts/${encodeURIComponent(textId)}`, {
             method: 'DELETE',
         });
@@ -340,6 +621,15 @@ function syncLibraryEmptyState() {
     }
     listEl.classList.add('hidden');
     emptyEl.classList.remove('hidden');
+}
+
+function syncMokuroEmptyState() {
+    const hasItems = mokuroListEl.querySelector('.library-item');
+    if (hasItems) {
+        return;
+    }
+    mokuroListEl.classList.add('hidden');
+    mokuroEmptyEl.classList.remove('hidden');
 }
 
 function onDeleteModalKeyDown(event) {
