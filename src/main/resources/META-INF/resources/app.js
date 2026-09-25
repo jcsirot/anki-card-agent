@@ -3,6 +3,7 @@ import { initConfigPage } from './config-page.js';
 import { buildImageSection, clearAttachedImage, getAttachedImage } from './card-image.js';
 import { checkAuth } from './auth.js';
 import { apiFetch } from './api-client.js';
+import { loadFeatureTabs } from './tabs.js';
 
 // ── Anki model check (at login) ───────────────────────────────
 async function checkAnkiModel() {
@@ -87,6 +88,7 @@ async function checkAnkiTemplates(noteType) {
 
 checkAuth().then(async email => {
   if (!email) return;
+  await loadFeatureTabs();
   await initAnki();
   checkAnkiModel();
   restoreFromHistory();

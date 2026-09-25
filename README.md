@@ -36,7 +36,7 @@ Backed by Google Gemini AI — deployed on Google Cloud Run at [anki.chelonix.or
 - **Google authentication** — only allowlisted email addresses can access the app
 - **User config** persisted per user (deck name) — file-based locally, Firestore in production
 - **Personal text library** persisted per user (file locally, Firestore in production)
-- **Mangas tab** — Chromium-based browsers can open local `.mokuro` volumes from a selected folder, with OCR overlays rendered over the page image; the native path is kept in IndexedDB when available, with a session-only folder-selection fallback
+- **Mangas tab (feature-flagged)** — enabled users in Chromium-based browsers can open local `.mokuro` volumes from a selected folder, with OCR overlays rendered over the page image; the native path is kept in IndexedDB when available, with a session-only folder-selection fallback
 - **Dynamic reader tabs** — open multiple library texts and local Mokuro volumes, each in its own closable tab
 - **Progressive web UI** served by Quarkus
 
@@ -175,6 +175,7 @@ cp .env.example .env
 | `ANKI_ALLOWED_EMAILS` | Comma-separated list of allowed Google emails |
 | `GOOGLE_CLOUD_PROJECT` | GCP project ID (deployment only) |
 | `GOOGLE_CLOUD_REGION` | GCP region, default `europe-west1` (deployment only) |
+| `FLAGSMITH_SERVER_KEY` | Optional Flagsmith Cloud **server-side SDK token** (`ser.*`), never sent to browsers |
 
 Key properties in `application.properties`:
 
@@ -185,6 +186,15 @@ Key properties in `application.properties`:
 | `anki.note-type` | `Anki Agent` | Anki note type name |
 | `anki.user-config.backend` | `file` | Storage backend: `file` or `firestore` |
 | `anki.library.backend` | `file` | Library storage backend: `file` or `firestore` |
+| `anki.flagsmith.server-key` | unset | Server-only token for local evaluation; without it Mangas stays disabled |
+
+### Mangas feature flag
+
+Create a Boolean feature named `mangas_enabled` in Flagsmith Cloud and use its environment's **server-side SDK token** (`ser.*`) as `FLAGSMITH_SERVER_KEY`. The Quarkus server registers the upstream experimental Flagsmith OpenFeature Java provider at startup and evaluates the flag in memory for each user. Target users/segments in the Flagsmith Cloud console using the stable opaque ID produced by `FileUserConfigStore.userIdFromEmail(email)` (lowercased email → name-based UUID); neither the raw email nor the SDK token is sent to Flagsmith as an identity or exposed through `/api/features`. Only a Flagsmith Cloud console member can edit the flag; the application has no flag-management API or admin role.
+
+`GET /api/features` requires the existing `user` role and returns only `{"mangasEnabled":true}` or `{"mangasEnabled":false}`. Without a token it returns false. With a configured token, the endpoint returns HTTP 503 until its initial environment request succeeds, and on evaluation or refresh HTTP failures; those failures are logged server-side and show a visible error while the rest of the app remains usable. This prevents serving the SDK's stale last-known document after a transport failure; the Mangas tab stays hidden until a successful refresh and page reload. The browser checks once per page load (reload to pick up a change), not on a timer. The provider is experimental; JVM builds are supported here, but a GraalVM native build with this provider has **not** been established.
+
+Local evaluation refreshes the environment document every **300 seconds per running instance** (approximately 8,640 requests/month per continuously running instance, 43,200 for five, plus startup/restart traffic). Flagsmith's free Cloud tier allows **50,000 API requests/month**; the SDK's 60-second default would consume about 43,200 per instance. Cloud Run uses at most one instance via `deploy/deploy.sh` by default, while the GitHub Actions deployment allows up to five; monitor quotas when changing either limit.
 
 ### AnkiConnect CORS
 
@@ -258,9 +268,10 @@ mvn package -Pnative
 
 ```bash
 mvn test
+node --test src/test/js/feature-tabs.test.mjs
 ```
 
-Tests use `@QuarkusTest` + RestAssured, run under the `%test` profile (OIDC disabled, file storage for both user config and library). `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
+JVM tests use `@QuarkusTest` + RestAssured, run under the `%test` profile (OIDC disabled, file storage for both user config and library; Flagsmith unconfigured and no live calls). The frontend flag test uses Node's built-in test runner, without a browser dependency. `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
 
 ## Regenerate `jmdict.csv`
 
@@ -291,6 +302,8 @@ The script:
 5. Builds the Docker image (Maven runs locally, Docker only packages)
 6. Pushes to Artifact Registry and deploys to Cloud Run
 7. Prints the service URL
+
+To opt into Flagsmith with the local script, set `FLAGSMITH_SERVER_KEY` in the deployment environment. The script creates/updates the `anki-card-agent-flagsmith-server-key` Google Secret Manager secret and binds it to Cloud Run as `FLAGSMITH_SERVER_KEY`; leaving it unset skips this binding. For the GitHub Actions deployment, create that secret in Google Secret Manager first, grant the runtime service account Secret Accessor access (the local deployment script does this), and set the repository variable `FLAGSMITH_ENABLED=true`. The workflow references the Secret Manager secret only when enabled; it never reads or passes the secret value in GitHub Actions. Omitting the variable preserves deployments without Flagsmith.
 
 Cloud Run runtime can be overridden at deploy time:
 

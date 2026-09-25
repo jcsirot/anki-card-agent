@@ -7,13 +7,13 @@
 #   - Required env vars set (see .env.example)
 #
 # Usage:
-#   source .prod.env && bash deploy/deploy.sh
+#   source .env && bash deploy/deploy.sh
 
 set -euo pipefail
 
 # Auto-load .env if present (variables are exported for child processes)
 if [[ -f .env ]]; then
-  set -a; source .prod.env; set +a
+  set -a; source .env; set +a
 fi
 
 # ── Config ────────────────────────────────────────────────────────────────────
@@ -99,6 +99,9 @@ upsert_secret "${SERVICE}-gemini-api-key"          "$GEMINI_API_KEY"
 upsert_secret "${SERVICE}-google-client-id"        "$GOOGLE_CLIENT_ID"
 upsert_secret "${SERVICE}-google-client-secret"    "$GOOGLE_CLIENT_SECRET"
 upsert_secret "${SERVICE}-anki-allowed-emails"     "$ANKI_ALLOWED_EMAILS"
+if [[ -n "${FLAGSMITH_SERVER_KEY:-}" ]]; then
+  upsert_secret "${SERVICE}-flagsmith-server-key" "$FLAGSMITH_SERVER_KEY"
+fi
 
 # ── 5. Create Artifact Registry repository ────────────────────────────────────
 log "Ensuring Artifact Registry repository exists..."
@@ -130,6 +133,14 @@ docker push "${IMAGE}:latest"
 
 # ── 7. Deploy to Cloud Run ────────────────────────────────────────────────────
 log "Deploying to Cloud Run..."
+RUN_SECRETS="\
+GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
+GOOGLE_CLIENT_ID=${SERVICE}-google-client-id:latest,\
+GOOGLE_CLIENT_SECRET=${SERVICE}-google-client-secret:latest,\
+ANKI_ALLOWED_EMAILS=${SERVICE}-anki-allowed-emails:latest"
+if [[ -n "${FLAGSMITH_SERVER_KEY:-}" ]]; then
+  RUN_SECRETS+=",FLAGSMITH_SERVER_KEY=${SERVICE}-flagsmith-server-key:latest"
+fi
 gcloud run deploy "$SERVICE" \
   --image "${IMAGE}:${GIT_TAG}" \
   --region "$REGION" \
@@ -137,11 +148,7 @@ gcloud run deploy "$SERVICE" \
   --allow-unauthenticated \
   --service-account "$SA_EMAIL" \
   --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT}" \
-  --set-secrets="\
-GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
-GOOGLE_CLIENT_ID=${SERVICE}-google-client-id:latest,\
-GOOGLE_CLIENT_SECRET=${SERVICE}-google-client-secret:latest,\
-ANKI_ALLOWED_EMAILS=${SERVICE}-anki-allowed-emails:latest" \
+  --set-secrets="$RUN_SECRETS" \
   --memory="${CLOUD_RUN_MEMORY}" \
   --cpu="${CLOUD_RUN_CPU}" \
   --min-instances=0 \

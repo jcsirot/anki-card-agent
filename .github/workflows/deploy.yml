@@ -63,6 +63,14 @@ jobs:
         run: |
           SERVICE="anki-card-agent"
           SA_EMAIL="${SERVICE}-sa@${{ secrets.GCP_PROJECT }}.iam.gserviceaccount.com"
+          RUN_SECRETS="\
+          GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
+          GOOGLE_CLIENT_ID=${SERVICE}-google-client-id:latest,\
+          GOOGLE_CLIENT_SECRET=${SERVICE}-google-client-secret:latest,\
+          ANKI_ALLOWED_EMAILS=${SERVICE}-anki-allowed-emails:latest"
+          if [[ "${{ vars.FLAGSMITH_ENABLED }}" == "true" ]]; then
+            RUN_SECRETS+=",FLAGSMITH_SERVER_KEY=${SERVICE}-flagsmith-server-key:latest"
+          fi
           gcloud run deploy "$SERVICE" \
             --image "$IMAGE_TAG" \
             --region "${{ secrets.GCP_REGION }}" \
@@ -70,11 +78,7 @@ jobs:
             --allow-unauthenticated \
             --service-account "$SA_EMAIL" \
             --set-env-vars="GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT }}" \
-            --set-secrets="\
-          GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
-          GOOGLE_CLIENT_ID=${SERVICE}-google-client-id:latest,\
-          GOOGLE_CLIENT_SECRET=${SERVICE}-google-client-secret:latest,\
-          ANKI_ALLOWED_EMAILS=${SERVICE}-anki-allowed-emails:latest" \
+            --set-secrets="$RUN_SECRETS" \
             --memory=1Gi \
             --cpu=1 \
             --min-instances=0 \
