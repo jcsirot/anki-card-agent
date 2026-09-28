@@ -96,6 +96,18 @@
       <artifactId>quarkus-oidc</artifactId>
     </dependency>
 
+    <!-- OpenFeature with the upstream Flagsmith provider (local evaluation) -->
+    <dependency>
+      <groupId>dev.openfeature</groupId>
+      <artifactId>sdk</artifactId>
+      <version>1.22.1</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.openfeature.contrib.providers</groupId>
+      <artifactId>flagsmith</artifactId>
+      <version>0.0.13</version>
+    </dependency>
+
     <!-- Firestore (user config backend for prod profile) -->
     <dependency>
       <groupId>com.google.cloud</groupId>

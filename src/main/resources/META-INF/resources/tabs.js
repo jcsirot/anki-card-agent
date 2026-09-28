@@ -1,6 +1,7 @@
 import { initReader } from './reader.js';
 import { initLibrary, refreshLibrary, refreshMokuroLibrary } from './library.js';
 import { initMokuroReader } from './mokuro-reader.js';
+import { apiFetch } from './api-client.js';
 
 const cardAgentEl = document.getElementById('tab-card-agent');
 const readerEl = document.getElementById('tab-reader');
@@ -16,10 +17,39 @@ let readerInitialized = false;
 let mokuroReaderInitialized = false;
 let libraryInitialized = false;
 let activeTabId = 'card-agent';
+let mangasEnabled = false;
+
+export async function loadFeatureTabs() {
+    try {
+        const response = await apiFetch('/api/features');
+        if (!response.ok) {
+            throw new Error('Impossible de charger les fonctionnalités.');
+        }
+        const features = await response.json();
+        if (typeof features?.mangasEnabled !== 'boolean') {
+            throw new Error('Réponse des fonctionnalités invalide.');
+        }
+        mangasEnabled = features.mangasEnabled;
+        document.querySelector('[data-tab="mangas"]').classList.toggle('hidden', !mangasEnabled);
+        if (mangasEnabled && location.hash === '#mangas') {
+            switchTab('mangas');
+        }
+    } catch (error) {
+        const errorEl = document.getElementById('feature-error');
+        errorEl.textContent = `Erreur : ${error.message}`;
+        errorEl.classList.remove('hidden');
+    }
+    if (!mangasEnabled && location.hash === '#mangas') {
+        history.replaceState(history.state, '', '#card-agent');
+    }
+}
 
 export function switchTab(tabId) {
-    const target = isFixedTab(tabId) ? tabId : 'card-agent';
+    const target = isFixedTab(tabId) && (tabId !== 'mangas' || mangasEnabled) ? tabId : 'card-agent';
     setActiveTab(target, { pushHistory: true });
+    if (!mangasEnabled && location.hash === '#mangas') {
+        history.replaceState(history.state, '', '#card-agent');
+    }
 }
 
 export function openReaderDynamicTab({ textId, title, content, text, tags }) {
@@ -60,7 +90,7 @@ export function openReaderDynamicTab({ textId, title, content, text, tags }) {
 }
 
 export function openMokuroDynamicTab(volume) {
-    if (!volume?.id) return;
+    if (!mangasEnabled || !volume?.id) return;
 
     const tabId = `mokuro:${volume.id}`;
     if (!dynamicTabs.has(tabId)) {
@@ -87,6 +117,9 @@ window.__ankiOpenReaderTab = openReaderDynamicTab;
 window.__ankiOpenMokuroTab = openMokuroDynamicTab;
 
 function setActiveTab(tabId, { pushHistory }) {
+    if (!mangasEnabled && (tabId === 'mangas' || dynamicTabs.get(tabId)?.kind === 'mokuro')) {
+        return;
+    }
     if (pushHistory) {
         pushInHistory(tabId);
     }
@@ -211,7 +244,7 @@ function findFallbackTab() {
     for (let i = activationHistory.length - 1; i >= 0; i--) {
         const tabId = activationHistory[i];
         if (tabId === activeTabId) continue;
-        if (isFixedTab(tabId) || dynamicTabs.has(tabId)) {
+        if ((isFixedTab(tabId) && (tabId !== 'mangas' || mangasEnabled)) || dynamicTabs.has(tabId)) {
             return tabId;
         }
     }
@@ -269,7 +302,7 @@ document.querySelectorAll('.tab-link[data-tab]').forEach(link => {
         const tabId = link.dataset.tab;
         if (!tabId) return;
         switchTab(tabId);
-        history.replaceState(null, '', `#${tabId}`);
+        history.replaceState(history.state, '', `#${activeTabId}`);
     });
 });
 
@@ -292,5 +325,10 @@ document.addEventListener('library:mokuro-deleted', event => {
     closeDynamicTab(`mokuro:${volumeId}`);
 });
 
-switchTab(activeFixedTabFromHash());
+const initialTab = activeFixedTabFromHash();
+if (initialTab === 'mangas') {
+    setActiveTab('card-agent', { pushHistory: true });
+} else {
+    switchTab(initialTab);
+}
 window.addEventListener('hashchange', () => switchTab(activeFixedTabFromHash()));

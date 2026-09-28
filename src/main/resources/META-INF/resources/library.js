@@ -108,7 +108,6 @@ export async function refreshLibrary() {
         showError(err.message);
     }
 
-    await refreshMokuroLibrary();
 }
 
 export async function refreshMokuroLibrary() {
