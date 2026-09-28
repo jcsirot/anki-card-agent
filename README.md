@@ -22,6 +22,7 @@ Backed by Google Gemini AI — deployed on Google Cloud Run at [anki.chelonix.or
 - [Tests](#tests)
 - [Deploy to Cloud Run](#deploy-to-cloud-run)
 - [User Flow](#user-flow)
+- [In-app Help](#in-app-help)
 - [Extensibility](#extensibility)
 
 ---
@@ -152,7 +153,7 @@ Fields used: `Sentence`, `SentenceWithFurigana`, `Translation`, `Image`, `Gramma
 |---|---|
 | Java | 21 |
 | Maven | 3.9+ |
-| Anki Desktop | 2.1+ with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (code: `2055492159`) |
+| Anki Desktop | 2.1+ with the [AnkiConnect Plus](https://ankiweb.net/shared/info/2036732292) add-on (code: `2036732292`) |
 | Gemini API key | [Google AI Studio](https://aistudio.google.com/app/apikey) |
 | Google OAuth credentials | [Google Cloud Console](https://console.cloud.google.com/) — OAuth 2.0 Client ID (Web application) |
 
@@ -196,10 +197,10 @@ Create a Boolean feature named `mangas_enabled` in Flagsmith Cloud and use its e
 
 Local evaluation refreshes the environment document every **300 seconds per running instance** (approximately 8,640 requests/month per continuously running instance, 43,200 for five, plus startup/restart traffic). Flagsmith's free Cloud tier allows **50,000 API requests/month**; the SDK's 60-second default would consume about 43,200 per instance. Cloud Run uses at most one instance via `deploy/deploy.sh` by default, while the GitHub Actions deployment allows up to five; monitor quotas when changing either limit.
 
-### AnkiConnect CORS
+### AnkiConnect Plus CORS
 
-Because the browser sends notes directly to AnkiConnect, you must allow the app's origin.
-In Anki → **Tools → Add-ons → AnkiConnect → Config**, add:
+Because the browser sends notes directly to AnkiConnect Plus, you must allow the app's origin.
+In Anki → **Tools → Add-ons → AnkiConnect Plus → Config**, add:
 
 ```json
 "webCorsOriginList": [
@@ -341,6 +342,14 @@ After DNS propagates, add `https://anki.chelonix.org/` to the **Authorized redir
 8. Click "🗂 Envoyer à Anki" → card is added to Anki
 9. Click "＋ Nouvelle carte" to start over
 ```
+
+---
+
+## In-app Help
+
+The authenticated app includes a French help center with a first-visit Card Agent tutorial and separate guides for Card Agent and the text library. Help content is modular under `src/main/resources/META-INF/resources/help/`: each feature module exports its tutorial steps and guide sections, and `help/catalog.js` registers the modules shown in the UI. To add help for a feature such as Mangas, add a module and register it in the catalog; the shared help center and tutorial controller do not need feature-specific changes.
+
+Tutorial targets are CSS selectors in the feature module. They are highlighted only when visible, so users can skip actions and continue reading. The Card Agent tutorial uses a fixed local example instead of API/AI requests and disables sending its sample card to Anki. The completion preference is stored in the browser and does not sync between devices.
 
 ---
 

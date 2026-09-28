@@ -120,3 +120,15 @@ test('An unavailable feature request shows an error without blocking card UI', a
     assert.equal(links[2].classList.contains('hidden'), true);
     assert.equal(location.hash, '#card-agent');
 });
+
+test('Activating the Library tab publishes an app tab event', async () => {
+    const { tabs, events } = await loadTabs('#card-agent', () => ({
+        ok: true,
+        json: async () => [],
+    }));
+
+    tabs.switchTab('library');
+
+    const activation = events.find(event => event.type === 'app:tab-activated');
+    assert.deepEqual(activation?.detail, { tabId: 'library' });
+});

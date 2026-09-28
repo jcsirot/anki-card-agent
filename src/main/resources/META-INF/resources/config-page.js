@@ -15,7 +15,7 @@ const MODEL_BTN_STATES = {
   checking: { text: '⏳ Vérification…',           icon: null,      cls: '',                   disabled: true,  title: 'Vérification en cours…'                    },
   ok:       { text: 'Type de note déjà créé',      icon: 'check',   cls: 'btn-model-setup--ok', disabled: true,  title: 'Le type de note existe déjà dans Anki'     },
   missing:  { text: 'Créer le type de note Anki',  icon: null,      cls: '',                   disabled: false, title: 'Cliquez pour créer le type de note dans Anki' },
-  unavail:  { text: 'Anki non disponible',         icon: 'warning', cls: 'btn-model-setup--warn', disabled: true, title: 'Lancez Anki avec l\'extension AnkiConnect'  },
+  unavail:  { text: 'Anki non disponible',         icon: 'warning', cls: 'btn-model-setup--warn', disabled: true, title: 'Lancez Anki avec l\'extension AnkiConnect Plus'  },
   creating: { text: '⏳ Création…',               icon: null,      cls: '',                   disabled: true,  title: 'Création en cours…'                        },
 };
 
@@ -37,7 +37,7 @@ const TMPL_BTN_STATES = {
   outdated:  { text: 'Mettre à jour les templates', icon: null,      cls: '',                       disabled: false, title: 'Cliquez pour mettre à jour les templates dans Anki'   },
   updating:  { text: '⏳ Mise à jour…',             icon: null,      cls: '',                       disabled: true,  title: 'Mise à jour en cours…'                                },
   updated:   { text: 'Templates mis à jour',        icon: 'check',   cls: 'btn-model-setup--ok',    disabled: true,  title: 'Les templates ont été mis à jour avec succès'          },
-  unavail:   { text: 'Anki non disponible',         icon: 'warning', cls: 'btn-model-setup--warn',  disabled: true,  title: 'Lancez Anki avec l\'extension AnkiConnect'            },
+  unavail:   { text: 'Anki non disponible',         icon: 'warning', cls: 'btn-model-setup--warn',  disabled: true,  title: 'Lancez Anki avec l\'extension AnkiConnect Plus'      },
   'no-model':{ text: 'Type de note inexistant',     icon: 'warning', cls: 'btn-model-setup--warn',  disabled: true,  title: 'Créez d\'abord le type de note'                       },
 };
 

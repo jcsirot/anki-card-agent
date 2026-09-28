@@ -4,6 +4,14 @@ import { buildImageSection, clearAttachedImage, getAttachedImage } from './card-
 import { checkAuth } from './auth.js';
 import { apiFetch } from './api-client.js';
 import { loadFeatureTabs } from './tabs.js';
+import { initHelp } from './help/help.js';
+import {
+  createDemoCard,
+  demoSentence,
+  demoTokens,
+  demoVocabularyWords,
+} from './help/modules/card-agent-demo.js';
+import { canSendCard } from './help/state.js';
 
 // ── Anki model check (at login) ───────────────────────────────
 async function checkAnkiModel() {
@@ -90,6 +98,7 @@ checkAuth().then(async email => {
   if (!email) return;
   await loadFeatureTabs();
   await initAnki();
+  await initHelp();
   checkAnkiModel();
   restoreFromHistory();
 });
@@ -134,6 +143,16 @@ const newCardBtn      = document.getElementById('new-card-btn');
 
 let lastGeneratedCard = null;
 let lastTokens = null;
+let lastFuriganaHtml = null;
+let tutorialDemoActive = false;
+let tutorialDemoStage = null;
+let tutorialDemoSnapshot = null;
+
+document.addEventListener('tutorial:demo-start', beginTutorialDemo);
+document.addEventListener('tutorial:demo-stage', event => {
+  setTutorialDemoStage(event.detail?.stage);
+});
+document.addEventListener('tutorial:demo-stop', endTutorialDemo);
 
 // ── Vocab state ──────────────────────────────────────────────
 const vocabWords = new Set();
@@ -189,6 +208,11 @@ sentenceInput.addEventListener('input', () => {
 });
 
 analyzeBtn.addEventListener('click', async () => {
+  if (tutorialDemoActive) {
+    setTutorialDemoStage('analyzed');
+    return;
+  }
+
   const sentence = sentenceInput.value.trim();
   if (!sentence) return;
 
@@ -220,6 +244,11 @@ analyzeBtn.addEventListener('click', async () => {
 // restoreInitialView(): that one doubles as a helper when replaying a history
 // entry, where the image must survive.
 function resetAll() {
+  if (tutorialDemoActive) {
+    setTutorialDemoStage('sentence');
+    return;
+  }
+
   restoreInitialView('');
   clearAttachedImage();
   history.pushState({ step: 'initial' }, '');
@@ -227,6 +256,11 @@ function resetAll() {
 
 // "Modifier" preserves the sentence for editing; "Nouvelle carte" clears everything.
 resetBtn.addEventListener('click', () => {
+  if (tutorialDemoActive) {
+    setTutorialDemoStage('sentence');
+    return;
+  }
+
   const sentence = sentenceInput.value.trim() || sentenceDisplay.textContent.trim();
   restoreInitialView(sentence);
   clearAttachedImage();
@@ -287,6 +321,11 @@ function showTokenDisplay(tokens) {
 
 // ── Generate Card ────────────────────────────────────────────
 generateBtn.addEventListener('click', async () => {
+  if (tutorialDemoActive) {
+    setTutorialDemoStage('generated');
+    return;
+  }
+
   const sentence        = sentenceInput.value.trim() || sentenceDisplay.textContent.trim();
   const noGrammar       = noGrammarCheck.checked;
   const grammarPoint    = noGrammar ? null : document.getElementById('grammar-point').value.trim();
@@ -331,6 +370,7 @@ generateBtn.addEventListener('click', async () => {
 });
 
 sendAnkiBtn.addEventListener('click', async () => {
+  if (!canSendCard(tutorialDemoActive)) return;
   if (!lastGeneratedCard) return;
 
   sendAnkiBtn.disabled = true;
@@ -347,6 +387,7 @@ sendAnkiBtn.addEventListener('click', async () => {
   } catch (err) {
     sendAnkiBtn.disabled = false;
     sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
+    sendAnkiBtn.title = '';
     const errEl = document.createElement('p');
     errEl.className = 'error';
     errEl.textContent = `Erreur Anki : ${err.message}`;
@@ -354,21 +395,32 @@ sendAnkiBtn.addEventListener('click', async () => {
   }
 });
 
-async function renderResult(card) {
+async function renderResult(card, { tutorialDemo = false, furiganaHtml = null, skipFuriganaRequest = false } = {}) {
   resultContent.innerHTML = '';
+  if (!tutorialDemo && !furiganaHtml) lastFuriganaHtml = null;
 
-  // Sentence with furigana (read-only) — fetched from server
   const sentenceEl = createEl('div', { class: 'result-sentence' });
-  sentenceEl.innerHTML = escapeHtml(card.sentence); // placeholder while loading
+  sentenceEl.textContent = card.sentence;
   resultContent.appendChild(sentenceEl);
-  apiFetch('/api/analyze/furigana?type=ruby', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sentence: card.sentence }),
-  })
-    .then(r => r.ok ? r.text() : null)
-    .then(html => { if (html) sentenceEl.innerHTML = html; })
-    .catch(() => {}); // keep plain text on error
+  if (tutorialDemo) {
+    resultContent.appendChild(createEl('p', { class: 'tutorial-demo-output-note' }, 'Résultat d’exemple fixe : aucun appel à l’IA n’a été effectué.'));
+  } else if (furiganaHtml) {
+    lastFuriganaHtml = furiganaHtml;
+    sentenceEl.innerHTML = furiganaHtml;
+  } else if (!skipFuriganaRequest) {
+    apiFetch('/api/analyze/furigana?type=ruby', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sentence: card.sentence }),
+    })
+      .then(r => r.ok ? r.text() : null)
+      .then(html => {
+        if (!html) return;
+        lastFuriganaHtml = html;
+        sentenceEl.innerHTML = html;
+      })
+      .catch(() => {}); // keep plain text on error
+  }
 
   // Translation row
   resultContent.appendChild(buildInlineEditRow({
@@ -382,7 +434,11 @@ async function renderResult(card) {
 
   // Image section (optional) — placed like in the Anki back template:
   // sentence, translation, image, grammar, vocabulary
-  resultContent.appendChild(buildImageSection());
+  if (tutorialDemo) {
+    resultContent.appendChild(createEl('p', { class: 'tutorial-demo-output-note' }, 'L’ajout d’image est disponible hors du tutoriel.'));
+  } else {
+    resultContent.appendChild(buildImageSection());
+  }
 
   // Grammar section
   if (card.grammar) {
@@ -394,8 +450,9 @@ async function renderResult(card) {
     resultContent.appendChild(buildVocabSection(card.vocabulary));
   }
 
-  sendAnkiBtn.disabled = false;
-  sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
+  sendAnkiBtn.disabled = !canSendCard(tutorialDemo);
+  sendAnkiBtn.textContent = tutorialDemo ? '🗂 Envoi désactivé en mode tutoriel' : '🗂 Envoyer à Anki';
+  sendAnkiBtn.title = tutorialDemo ? 'La carte d’exemple n’est pas envoyée à Anki.' : '';
   sendAnkiBtn.classList.remove('btn-generate--success');
   resultSection.classList.remove('hidden');
   resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -668,11 +725,13 @@ function restoreInitialView(sentence = '') {
   resultSection.classList.add('hidden');
   resultContent.innerHTML = '';
   sendAnkiBtn.textContent = '🗂 Envoyer à Anki';
+  sendAnkiBtn.title = '';
   sendAnkiBtn.disabled = false;
   sendAnkiBtn.classList.remove('btn-generate--success');
   newCardBtn.classList.add('hidden');
   lastGeneratedCard = null;
   lastTokens = null;
+  lastFuriganaHtml = null;
 }
 
 /** Restore the analyzed step (tokens shown, grammar/vocab form). */
@@ -692,14 +751,15 @@ function restoreAnalyzedView(state) {
 }
 
 /** Restore the result step (analyzed view + card rendered). */
-async function restoreResultView(state) {
+async function restoreResultView(state, options) {
   restoreAnalyzedView(state);
   lastGeneratedCard = state.card;
-  await renderResult(state.card);
+  await renderResult(state.card, options);
 }
 
 /** Replace the current analyzed history entry with up-to-date form values. */
 function updateAnalyzedState() {
+  if (tutorialDemoActive) return;
   if (history.state?.step !== 'analyzed') return;
   const sentence = sentenceInput.value.trim() || sentenceDisplay.textContent.trim();
   history.replaceState({
@@ -714,6 +774,7 @@ function updateAnalyzedState() {
 
 /** Replace the current result history entry with the latest card state. */
 function updateResultState() {
+  if (tutorialDemoActive) return;
   if (history.state?.step !== 'result') return;
   history.replaceState({ ...history.state, card: lastGeneratedCard }, '');
 }
@@ -724,6 +785,92 @@ function restoreFromHistory() {
   if (!s || s.step === 'initial') return;
   if (s.step === 'analyzed') restoreAnalyzedView(s);
   if (s.step === 'result')   restoreResultView(s);
+}
+
+function beginTutorialDemo() {
+  if (tutorialDemoActive) return;
+
+  const currentView = !resultSection.classList.contains('hidden')
+    ? 'result'
+    : !grammarSection.classList.contains('hidden')
+      ? 'analyzed'
+      : 'initial';
+  tutorialDemoSnapshot = {
+    view: currentView,
+    sentence: sentenceInput.value || sentenceDisplay.textContent.trim(),
+    tokens: lastTokens ? lastTokens.map(token => ({ ...token })) : null,
+    grammarPoint: grammarInput.value,
+    noGrammar: noGrammarCheck.checked,
+    vocabWords: [...vocabWords],
+    card: lastGeneratedCard ? structuredClone(lastGeneratedCard) : null,
+    historyState: history.state,
+    furiganaHtml: lastFuriganaHtml,
+    sendText: sendAnkiBtn.textContent,
+    sendTitle: sendAnkiBtn.title,
+    sendDisabled: sendAnkiBtn.disabled,
+    sendSuccess: sendAnkiBtn.classList.contains('btn-generate--success'),
+    newCardHidden: newCardBtn.classList.contains('hidden'),
+  };
+
+  tutorialDemoActive = true;
+  document.getElementById('tutorial-demo-banner').classList.remove('hidden');
+  setTutorialDemoStage('sentence');
+}
+
+function setTutorialDemoStage(stage) {
+  if (!tutorialDemoActive || !['sentence', 'analyzed', 'generated'].includes(stage) || stage === tutorialDemoStage) {
+    return;
+  }
+  if (stage === 'generated' && tutorialDemoStage !== 'analyzed') {
+    setTutorialDemoStage('analyzed');
+  }
+
+  if (stage === 'sentence') {
+    restoreInitialView(demoSentence);
+  } else if (stage === 'analyzed') {
+    restoreInitialView(demoSentence);
+    lastTokens = demoTokens.map(token => ({ ...token }));
+    showTokenDisplay(lastTokens);
+    grammarInput.value = '〜ことがある';
+    noGrammarCheck.checked = false;
+    grammarInput.disabled = false;
+    demoVocabularyWords.forEach(word => vocabWords.add(word));
+    renderVocabList();
+  } else {
+    lastGeneratedCard = createDemoCard();
+    renderResult(lastGeneratedCard, { tutorialDemo: true });
+  }
+
+  tutorialDemoStage = stage;
+}
+
+function endTutorialDemo() {
+  if (!tutorialDemoActive || !tutorialDemoSnapshot) return;
+
+  const snapshot = tutorialDemoSnapshot;
+  tutorialDemoActive = false;
+  tutorialDemoStage = null;
+  tutorialDemoSnapshot = null;
+  document.getElementById('tutorial-demo-banner').classList.add('hidden');
+
+  if (snapshot.view === 'result' && snapshot.card) {
+    restoreAnalyzedView(snapshot);
+    lastGeneratedCard = snapshot.card;
+    renderResult(snapshot.card, {
+      furiganaHtml: snapshot.furiganaHtml,
+      skipFuriganaRequest: true,
+    });
+    sendAnkiBtn.textContent = snapshot.sendText;
+    sendAnkiBtn.title = snapshot.sendTitle;
+    sendAnkiBtn.disabled = snapshot.sendDisabled;
+    sendAnkiBtn.classList.toggle('btn-generate--success', snapshot.sendSuccess);
+    newCardBtn.classList.toggle('hidden', snapshot.newCardHidden);
+  } else if (snapshot.view === 'analyzed' && snapshot.tokens) {
+    restoreAnalyzedView(snapshot);
+  } else {
+    restoreInitialView(snapshot.sentence);
+  }
+  history.replaceState(snapshot.historyState, '');
 }
 
 // ── Popstate ──────────────────────────────────────────────────

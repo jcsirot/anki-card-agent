@@ -52,7 +52,15 @@ export function switchTab(tabId) {
     }
 }
 
-export function openReaderDynamicTab({ textId, title, content, text, tags }) {
+export function openReaderDynamicTab({
+    textId,
+    title,
+    content,
+    text,
+    tags,
+    tutorialDemo = false,
+    tutorialDemoDoc,
+}) {
     const textContent = content ?? text;
     const safeTitle = title || 'Sans titre';
     const safeTags = Array.isArray(tags) ? tags : [];
@@ -65,6 +73,8 @@ export function openReaderDynamicTab({ textId, title, content, text, tags }) {
             icon: '📖',
             content: textContent,
             tags: safeTags,
+            tutorialDemo,
+            tutorialDemoDoc,
         });
         renderDynamicTabs();
     } else {
@@ -81,6 +91,8 @@ export function openReaderDynamicTab({ textId, title, content, text, tags }) {
             existing.tags = safeTags;
             shouldRerender = true;
         }
+        existing.tutorialDemo = tutorialDemo;
+        existing.tutorialDemoDoc = tutorialDemoDoc;
         if (shouldRerender) {
             renderDynamicTabs();
         }
@@ -154,6 +166,8 @@ function setActiveTab(tabId, { pushHistory }) {
                     text: tab.content,
                     tags: tab.tags || [],
                     title: tab.title,
+                    tutorialDemo: tab.tutorialDemo,
+                    tutorialDemoDoc: tab.tutorialDemoDoc,
                     sourceLabel: `Bibliothèque · ${tab.title || 'Sans titre'}`,
                 },
             }));
@@ -187,6 +201,11 @@ function setActiveTab(tabId, { pushHistory }) {
 
     updateFixedTabActiveState(tabId);
     updateDynamicTabActiveState(tabId);
+    if (isLibrary) {
+        document.dispatchEvent(new CustomEvent('app:tab-activated', {
+            detail: { tabId },
+        }));
+    }
 }
 
 function renderDynamicTabs() {
@@ -229,6 +248,11 @@ function closeDynamicTab(tabId) {
     dynamicTabs.delete(tabId);
     removeFromHistory(tabId);
     renderDynamicTabs();
+    if (tab?.tutorialDemo) {
+        document.dispatchEvent(new CustomEvent('reader:close-tab', {
+            detail: { tabId },
+        }));
+    }
     if (tab?.kind === 'mokuro') {
         document.dispatchEvent(new CustomEvent('mokuro:close-tab', {
             detail: { tabId },
@@ -310,6 +334,18 @@ document.addEventListener('library:open-reader-text', event => {
     const detail = event.detail || {};
     if (!detail.textId || (!detail.content && !detail.text)) return;
     openReaderDynamicTab(detail);
+});
+
+document.addEventListener('tutorial:library-demo-stop', event => {
+    const textId = event.detail?.textId;
+    if (textId) closeDynamicTab(`reader:${textId}`);
+});
+
+document.addEventListener('tutorial:library-demo-stage', event => {
+    if (event.detail?.stage === 'reader') return;
+    const textId = event.detail?.textId;
+    if (textId) closeDynamicTab(`reader:${textId}`);
+    switchTab('library');
 });
 
 document.addEventListener('library:text-deleted', event => {

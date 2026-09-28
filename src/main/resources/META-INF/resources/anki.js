@@ -75,10 +75,10 @@ export async function sendToAnki(card, image = null) {
     throw new Error(
       isCors
         ? `Erreur CORS : AnkiConnect bloque les requêtes depuis cette origine. ` +
-          `1) Dans Anki → Outils → Add-ons → AnkiConnect → Config, ajoutez "${location.origin}" à "webCorsOriginList" puis redémarrez Anki. ` +
+          `1) Dans Anki → Outils → Add-ons → AnkiConnect Plus → Config, ajoutez "${location.origin}" à "webCorsOriginList" puis redémarrez Anki. ` +
           `2) Sur Brave : cliquez sur l'icône 🔒 dans la barre d'adresse → Paramètres du site → autorisez "Apps on this device".`
         : `Impossible de joindre AnkiConnect (${_ankiConnectUrl}). ` +
-          `Vérifiez qu'Anki est ouvert et que l'extension AnkiConnect est installée.`
+          `Vérifiez qu'Anki est ouvert et que l'extension AnkiConnect Plus est installée.`
     );
   }
 
@@ -169,7 +169,7 @@ export async function createAnkiModel() {
   } catch {
     throw new Error(
       `Impossible de joindre AnkiConnect (${_ankiConnectUrl}). ` +
-      `Vérifiez qu'Anki est ouvert avec l'extension AnkiConnect.`
+      `Vérifiez qu'Anki est ouvert avec l'extension AnkiConnect Plus.`
     );
   }
 
