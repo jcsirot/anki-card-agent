@@ -68,6 +68,7 @@
     <nav class="tab-nav" aria-label="Navigation principale">
       <a href="#card-agent" class="tab-link" data-tab="card-agent">🃏 Card Agent</a>
       <a href="#library" class="tab-link" data-tab="library">📚 Bibliothèque</a>
+      <a href="#mangas" class="tab-link" data-tab="mangas">🖼️ Mangas</a>
       <div id="dynamic-tabs" class="dynamic-tabs"></div>
     </nav>
 
@@ -257,6 +258,32 @@
       </section>
     </div><!-- /#tab-reader -->
 
+    <!-- ── Mokuro reader view (opened via dynamic tabs) ──────── -->
+    <div id="tab-mokuro-reader" class="hidden">
+      <section id="mokuro-reader-result" class="input-section mokuro-reader-section hidden" style="margin-top: 24px;">
+        <div class="mokuro-reader-toolbar">
+          <div class="mokuro-reader-page-nav" aria-label="Navigation des pages">
+            <button id="mokuro-reader-next" class="btn-secondary btn-sm" aria-label="Page suivante" disabled>←</button>
+            <span id="mokuro-reader-page-info" class="reader-page-info"></span>
+            <button id="mokuro-reader-prev" class="btn-secondary btn-sm" aria-label="Page précédente" disabled>→</button>
+          </div>
+          <div class="mokuro-reader-zoom" aria-label="Zoom">
+            <button id="mokuro-reader-zoom-out" class="btn-secondary btn-sm" aria-label="Réduire le zoom">−</button>
+            <button id="mokuro-reader-zoom-fit" class="btn-secondary btn-sm">Ajuster</button>
+            <span id="mokuro-reader-zoom-value" class="mokuro-reader-zoom-value">100&nbsp;%</span>
+            <button id="mokuro-reader-zoom-in" class="btn-secondary btn-sm" aria-label="Augmenter le zoom">+</button>
+          </div>
+        </div>
+        <p id="mokuro-reader-status" class="library-status hidden"></p>
+        <div id="mokuro-reader-page-viewport" class="mokuro-page-viewport">
+          <div id="mokuro-reader-page" class="mokuro-page">
+            <img id="mokuro-reader-image" class="mokuro-page-image" alt="" />
+            <div id="mokuro-reader-overlay" class="mokuro-page-overlay"></div>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#tab-mokuro-reader -->
+
     <!-- ── Library tab ────────────────────────────────────────── -->
     <div id="tab-library" class="hidden">
       <header>
@@ -307,6 +334,37 @@
         <div id="library-list" class="library-list hidden"></div>
       </section>
     </div><!-- /#tab-library -->
+
+    <!-- ── Local manga library ──────────────────────────────── -->
+    <div id="tab-mangas" class="hidden">
+      <header>
+        <h1>🖼️ Mangas</h1>
+        <p class="subtitle">Lisez vos volumes Mokuro locaux dans le navigateur</p>
+      </header>
+
+      <section class="input-section">
+        <h2 class="library-section-title">Importer un volume Mokuro local</h2>
+        <p class="library-help-text">
+          Sélectionnez le dossier contenant le fichier <code>.mokuro</code> et ses images.
+          Les fichiers restent sur votre ordinateur.
+        </p>
+        <div class="btn-row">
+          <button id="library-mokuro-pick-btn" class="btn-primary">Choisir un dossier</button>
+          <input type="file" id="library-mokuro-folder-input" webkitdirectory directory multiple class="file-input-hidden" />
+          <select id="library-mokuro-file-select" class="form-control hidden" aria-label="Volume Mokuro"></select>
+          <button id="library-mokuro-import-btn" class="btn-secondary hidden">Ajouter le volume</button>
+        </div>
+        <p id="library-mokuro-status" class="library-status hidden"></p>
+      </section>
+
+      <section class="input-section" style="margin-top: 16px;">
+        <h2 class="library-section-title">Mes volumes Mokuro locaux</h2>
+        <p id="library-mokuro-empty" class="library-empty-text hidden">
+          Aucun volume Mokuro local.
+        </p>
+        <div id="library-mokuro-list" class="library-list hidden"></div>
+      </section>
+    </div><!-- /#tab-mangas -->
 
     </div><!-- /.container -->
   </div><!-- /#app-content -->
