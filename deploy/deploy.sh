@@ -7,13 +7,13 @@
 #   - Required env vars set (see .env.example)
 #
 # Usage:
-#   source .env && bash deploy/deploy.sh
+#   source .prod.env && bash deploy/deploy.sh
 
 set -euo pipefail
 
-# Auto-load .env if present (variables are exported for child processes)
-if [[ -f .env ]]; then
-  set -a; source .env; set +a
+# Auto-load .prod.env if present (variables are exported for child processes)
+if [[ -f .prod.env ]]; then
+  set -a; source .prod.env; set +a
 fi
 
 # ── Config ────────────────────────────────────────────────────────────────────
