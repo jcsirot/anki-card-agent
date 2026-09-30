@@ -153,7 +153,7 @@ Fields used: `Sentence`, `SentenceWithFurigana`, `Translation`, `Image`, `Gramma
 |---|---|
 | Java | 21 |
 | Maven | 3.9+ |
-| Node.js | 22+ (required for JavaScript tests run by Maven) |
+| Node.js | 22+ (required for JavaScript tests) |
 | Anki Desktop | 2.1+ with the [AnkiConnect Plus](https://ankiweb.net/shared/info/2036732292) add-on (code: `2036732292`) |
 | Gemini API key | [Google AI Studio](https://aistudio.google.com/app/apikey) |
 | Google OAuth credentials | [Google Cloud Console](https://console.cloud.google.com/) — OAuth 2.0 Client ID (Web application) |
@@ -269,14 +269,14 @@ mvn package -Pnative
 ## Tests
 
 ```bash
-# Runs both the JVM and JavaScript test suites
+# JVM test suite
 mvn test
 
-# Optional: run only the JavaScript tests
+# JavaScript test suite
 node --test 'src/test/js/*.test.mjs'
 ```
 
-JVM tests use `@QuarkusTest` + RestAssured and run under the `%test` profile (OIDC disabled, file storage for both user config and library; Flagsmith unconfigured and no live calls). JavaScript tests use Node's built-in test runner and do not require a browser dependency. The CI workflow runs both suites through `./mvnw verify --no-transfer-progress`. `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
+JVM tests use `@QuarkusTest` + RestAssured and run under the `%test` profile (OIDC disabled, file storage for both user config and library; Flagsmith unconfigured and no live calls). JavaScript tests use Node's built-in test runner and do not require a browser dependency. CI runs the Java suite with `./mvnw verify --no-transfer-progress` and the JavaScript suite separately with Node.js. `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
 
 ## Regenerate `jmdict.csv`
 

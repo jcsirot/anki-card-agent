@@ -25,5 +25,8 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Build and test
+      - name: Run Java tests
         run: ./mvnw verify --no-transfer-progress
+
+      - name: Run JavaScript tests
+        run: node --test 'src/test/js/*.test.mjs'

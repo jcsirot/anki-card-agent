@@ -25,11 +25,10 @@ App: http://localhost:8080 — Swagger UI: http://localhost:8080/q/swagger-ui
 ## Tests
 
 ```bash
-# Full test suite (CI runs: ./mvnw verify --no-transfer-progress)
-# Requires Node.js 22+ for the JavaScript tests
+# Java test suite (CI runs: ./mvnw verify --no-transfer-progress)
 mvn test
 
-# Frontend tests only
+# JavaScript test suite (requires Node.js 22+)
 node --test 'src/test/js/*.test.mjs'
 
 # Single test class
