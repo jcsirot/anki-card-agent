@@ -8,6 +8,11 @@ import {
     scanMokuroFiles,
     supportsLocalMokuro,
 } from './mokuro-store.js';
+import {
+    demoLibraryText,
+    demoLibraryTextId,
+    demoReaderDocument,
+} from './help/modules/library-demo.js';
 
 let initialized = false;
 
@@ -38,6 +43,10 @@ let toastTimerId = null;
 let selectedMokuroDirectory = null;
 let selectedMokuroFiles = [];
 let selectedMokuroBrowserFiles = new Map();
+let tutorialDemoActive = false;
+let tutorialDemoStage = null;
+let tutorialDemoSnapshot = null;
+let libraryRefreshVersion = 0;
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
     dateStyle: 'medium',
@@ -79,6 +88,11 @@ export function initLibrary() {
     mokuroListEl.addEventListener('click', onMokuroListClick);
     deleteCancelBtnEl.addEventListener('click', closeDeleteModal);
     deleteConfirmBtnEl.addEventListener('click', confirmDeleteText);
+    document.addEventListener('tutorial:library-demo-start', beginLibraryTutorialDemo);
+    document.addEventListener('tutorial:library-demo-stage', event => {
+        setLibraryTutorialDemoStage(event.detail?.stage);
+    });
+    document.addEventListener('tutorial:library-demo-stop', endLibraryTutorialDemo);
     deleteModalEl.addEventListener('click', event => {
         if (event.target === deleteModalEl && !deleteConfirmBtnEl.disabled) {
             closeDeleteModal();
@@ -95,7 +109,9 @@ export function initLibrary() {
 
 export async function refreshLibrary() {
     if (!initialized) initLibrary();
+    if (tutorialDemoActive) return;
 
+    const requestVersion = ++libraryRefreshVersion;
     showLoading();
     try {
         const res = await apiFetch('/api/library/texts');
@@ -103,11 +119,12 @@ export async function refreshLibrary() {
             throw new Error("Impossible de charger la bibliothèque.");
         }
         const texts = await res.json();
+        if (tutorialDemoActive || requestVersion !== libraryRefreshVersion) return;
         renderList(texts);
     } catch (err) {
+        if (tutorialDemoActive || requestVersion !== libraryRefreshVersion) return;
         showError(err.message);
     }
-
 }
 
 export async function refreshMokuroLibrary() {
@@ -120,6 +137,11 @@ export async function refreshMokuroLibrary() {
 }
 
 async function importSelectedFile() {
+    if (tutorialDemoActive) {
+        setLibraryTutorialDemoStage('imported');
+        return;
+    }
+
     const file = fileInputEl.files?.[0];
     if (!file) {
         showImportStatus('Veuillez sélectionner un fichier .txt.', true);
@@ -286,13 +308,110 @@ async function onLibraryListClick(event) {
     if (openBtn) {
         const textId = openBtn.dataset.openId;
         if (!textId) return;
+        if (tutorialDemoActive) {
+            if (textId === demoLibraryTextId) openTutorialDemoText();
+            return;
+        }
         await openLibraryTextInReader(textId, openBtn);
         return;
     }
 
     const deleteBtn = event.target.closest('[data-delete-id]');
     if (!deleteBtn) return;
+    if (tutorialDemoActive) return;
     openDeleteModal(deleteBtn);
+}
+
+function beginLibraryTutorialDemo() {
+    if (tutorialDemoActive) return;
+    tutorialDemoActive = true;
+    tutorialDemoStage = null;
+    libraryRefreshVersion++;
+    tutorialDemoSnapshot = {
+        fileName: fileNameEl.textContent,
+        fileInputDisabled: fileInputEl.disabled,
+        title: titleInputEl.value,
+        tags: tagsInputEl.value,
+        importDisabled: importBtnEl.disabled,
+        importButtonText: importBtnEl.textContent,
+        importStatusText: importStatusEl.textContent,
+        importStatusClassName: importStatusEl.className,
+        errorText: errorEl.textContent,
+        errorClassName: errorEl.className,
+        emptyClassName: emptyEl.className,
+        listHtml: listEl.innerHTML,
+        listClassName: listEl.className,
+    };
+
+    loadingEl.classList.add('hidden');
+    errorEl.classList.add('hidden');
+    fileInputEl.disabled = true;
+    fileNameEl.textContent = demoLibraryText.fileName;
+    titleInputEl.value = demoLibraryText.title;
+    tagsInputEl.value = demoLibraryText.tags.join(', ');
+    importBtnEl.disabled = false;
+    showImportStatus('Fichier d’exemple simulé — aucun fichier ne sera envoyé.', false);
+}
+
+function setLibraryTutorialDemoStage(stage) {
+    if (!tutorialDemoActive || !stage || stage === tutorialDemoStage) return;
+    tutorialDemoStage = stage;
+
+    if (stage === 'file-selected') {
+        emptyEl.className = tutorialDemoSnapshot.emptyClassName;
+        errorEl.textContent = tutorialDemoSnapshot.errorText;
+        errorEl.className = tutorialDemoSnapshot.errorClassName;
+        listEl.innerHTML = tutorialDemoSnapshot.listHtml;
+        listEl.className = tutorialDemoSnapshot.listClassName;
+        showImportStatus('Fichier d’exemple simulé — aucun fichier ne sera envoyé.', false);
+        return;
+    }
+
+    if (stage === 'imported' || stage === 'reader') {
+        renderList([demoLibraryText]);
+        showImportStatus('Texte ajouté pour la démonstration uniquement.', false);
+    }
+    if (stage === 'reader') {
+        openTutorialDemoText();
+    }
+}
+
+function openTutorialDemoText() {
+    const payload = {
+        textId: demoLibraryTextId,
+        title: demoLibraryText.title,
+        content: demoLibraryText.content,
+        tags: demoLibraryText.tags,
+        tutorialDemo: true,
+        tutorialDemoDoc: demoReaderDocument,
+    };
+    if (typeof window.__ankiOpenReaderTab === 'function') {
+        window.__ankiOpenReaderTab(payload);
+    } else {
+        document.dispatchEvent(new CustomEvent('library:open-reader-text', {
+            detail: payload,
+        }));
+    }
+}
+
+function endLibraryTutorialDemo() {
+    if (!tutorialDemoActive || !tutorialDemoSnapshot) return;
+    const snapshot = tutorialDemoSnapshot;
+    tutorialDemoActive = false;
+    tutorialDemoStage = null;
+    tutorialDemoSnapshot = null;
+    libraryRefreshVersion++;
+
+    fileNameEl.textContent = snapshot.fileName;
+    fileInputEl.disabled = snapshot.fileInputDisabled;
+    titleInputEl.value = snapshot.title;
+    tagsInputEl.value = snapshot.tags;
+    importBtnEl.disabled = snapshot.importDisabled;
+    importBtnEl.textContent = snapshot.importButtonText;
+    importStatusEl.textContent = snapshot.importStatusText;
+    importStatusEl.className = snapshot.importStatusClassName;
+    showLoading();
+    refreshLibrary();
 }
 
 async function chooseMokuroDirectory() {

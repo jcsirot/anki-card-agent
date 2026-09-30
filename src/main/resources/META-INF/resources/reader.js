@@ -1,7 +1,32 @@
 import { apiFetch } from './api-client.js';
 import { posLabel } from './reader-pos.js';
+import { demoDictionaryEntries } from './help/modules/library-demo.js';
 
 let readerInitialized = false;
+let tutorialReaderSettingsSnapshot = null;
+
+document.addEventListener('tutorial:library-demo-start', () => {
+    const fontSize = document.getElementById('reader-font-size');
+    const fontFamily = document.getElementById('reader-font-family');
+    const furiganaToggle = document.getElementById('furigana-toggle');
+    const writingModeToggle = document.getElementById('writing-mode-toggle');
+    const settingsDrawer = document.getElementById('reader-settings-drawer');
+    tutorialReaderSettingsSnapshot = {
+        fontSize: Number.parseFloat(fontSize.value),
+        fontFamily: fontFamily.value,
+        furiganaEnabled: furiganaToggle.checked,
+        isVertical: writingModeToggle.checked,
+        settingsOpen: settingsDrawer.classList.contains('reader-settings-drawer--open'),
+    };
+});
+
+document.addEventListener('tutorial:library-demo-stop', () => {
+    if (!tutorialReaderSettingsSnapshot) return;
+    document.dispatchEvent(new CustomEvent('reader:restore-tutorial-settings', {
+        detail: tutorialReaderSettingsSnapshot,
+    }));
+    tutorialReaderSettingsSnapshot = null;
+});
 
 export function initReader() {
     if (readerInitialized) {
@@ -36,6 +61,7 @@ export function initReader() {
     let currentPage = 0;
     let totalPages = 1;
     let isVertical = false;
+    let tutorialDemoTab = false;
     let paginationReflowScheduled = false;
 
     const scheduleVerticalPaginationReflow = () => {
@@ -63,12 +89,23 @@ export function initReader() {
         if (!tabId) return;
 
         activeTabId = tabId;
+        tutorialDemoTab = Boolean(event?.detail?.tutorialDemo);
 
         renderReaderTags(event?.detail?.tags || []);
 
         const cached = readerStateByTab.get(tabId);
         if (cached?.doc) {
             restoreState(cached);
+            return;
+        }
+
+        const tutorialDemoDoc = event?.detail?.tutorialDemoDoc;
+        if (tutorialDemoTab && tutorialDemoDoc) {
+            currentDoc = tutorialDemoDoc;
+            renderDocument(currentDoc);
+            resultSection.classList.remove('hidden');
+            setVerticalMode(writingModeBtn.checked, 0, false);
+            persistState();
             return;
         }
 
@@ -126,6 +163,30 @@ export function initReader() {
         if (e.key === 'ArrowRight') goToPage(currentPage - 1);
     });
 
+    document.addEventListener('reader:close-tab', event => {
+        const tabId = event.detail?.tabId;
+        if (!tabId) return;
+        readerStateByTab.delete(tabId);
+        if (activeTabId !== tabId) return;
+        activeTabId = null;
+        currentDoc = null;
+        tutorialDemoTab = false;
+        resultSection.classList.add('hidden');
+    });
+
+    document.addEventListener('reader:restore-tutorial-settings', event => {
+        const settings = event.detail;
+        if (!settings) return;
+        applyFontSize(settings.fontSize);
+        applyFontFamily(settings.fontFamily);
+        furiganaToggle.checked = settings.furiganaEnabled;
+        readerContent.classList.toggle('reader-content--no-furigana', !settings.furiganaEnabled);
+        settingsDrawer.classList.toggle('reader-settings-drawer--open', settings.settingsOpen);
+        settingsBtn.setAttribute('aria-expanded', settings.settingsOpen);
+        settingsDrawer.setAttribute('aria-hidden', !settings.settingsOpen);
+        setVerticalMode(settings.isVertical, 0, false);
+    });
+
     // Dictionary popup
     const dictPopup = document.getElementById('dict-popup');
     const dictWord = document.getElementById('dict-word');
@@ -151,6 +212,11 @@ export function initReader() {
         dictPos.classList.toggle('hidden', !posText);
         dictEntries.innerHTML = '<p class="dict-loading">Recherche…</p>';
         showPopup(token);
+
+        if (tutorialDemoTab) {
+            renderDictEntries(demoDictionaryEntries(word), word);
+            return;
+        }
 
         try {
             const params = new URLSearchParams({ word });
