@@ -26,7 +26,11 @@ App: http://localhost:8080 — Swagger UI: http://localhost:8080/q/swagger-ui
 
 ```bash
 # Full test suite (CI runs: ./mvnw verify --no-transfer-progress)
+# Requires Node.js 22+ for the JavaScript tests
 mvn test
+
+# Frontend tests only
+node --test 'src/test/js/*.test.mjs'
 
 # Single test class
 mvn test -Dtest=CardResourceTest
