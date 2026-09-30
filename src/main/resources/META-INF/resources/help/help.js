@@ -6,6 +6,9 @@ import {
     shouldStartTutorialAutomatically,
 } from './state.js';
 import { demoLibraryTextId } from './modules/library-demo.js';
+import { trapTabKey } from './dialog-focus.js';
+
+const HELP_FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 let initialized = false;
 let startupPromise = Promise.resolve();
@@ -72,10 +75,20 @@ export function initHelp() {
     tutorialSkipBtn.addEventListener('click', finishTutorial);
     document.getElementById('tutorial-close-btn').addEventListener('click', finishTutorial);
     document.addEventListener('keydown', event => {
-        if (event.key !== 'Escape') return;
         if (!helpCenter.classList.contains('hidden')) {
-            closeHelpCenter();
-        } else if (!tutorialPanel.classList.contains('hidden')) {
+            if (event.key === 'Tab') {
+                const focusableElements = [...helpCenter.querySelectorAll(HELP_FOCUSABLE_SELECTOR)]
+                    .filter(element =>
+                        element.getClientRects().length > 0
+                        && !element.closest('[inert], [aria-hidden="true"]')
+                    );
+                trapTabKey(event, focusableElements, document.activeElement);
+            } else if (event.key === 'Escape') {
+                closeHelpCenter();
+            }
+            return;
+        }
+        if (event.key === 'Escape' && !tutorialPanel.classList.contains('hidden')) {
             finishTutorial();
         }
     });

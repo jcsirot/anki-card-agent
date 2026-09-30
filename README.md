@@ -13,7 +13,7 @@ Backed by Google Gemini AI — deployed on Google Cloud Run at [anki.chelonix.or
   - [Anki Templates](#anki-templates)
 - [Prerequisites](#prerequisites)
 - [Configuration](#configuration)
-  - [AnkiConnect CORS](#ankiconnect-cors)
+  - [AnkiConnect Plus CORS](#ankiconnect-plus-cors)
 - [Build & Run](#build--run)
   - [Development mode (file storage)](#development-mode-hot-reload)
   - [Development mode (Firestore emulator)](#development-mode-with-firestore-emulator)

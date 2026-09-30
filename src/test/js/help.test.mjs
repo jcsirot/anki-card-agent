@@ -234,3 +234,12 @@ test('The Library tutorial bypasses persistence and server analysis for its samp
     assert.match(help, /tutorial:library-demo-stop/);
     assert.match(help, /step\.targetFirstOnly\s*\?\s*\[document\.querySelector\(step\.target\)\]/);
 });
+
+test('The help dialog traps keyboard focus while open', async () => {
+    const html = await readFile(new URL('../../main/resources/META-INF/resources/anki.html', import.meta.url), 'utf8');
+    const help = await readFile(new URL('../../main/resources/META-INF/resources/help/help.js', import.meta.url), 'utf8');
+
+    assert.match(html, /id="help-center"[^>]*role="dialog"[^>]*aria-modal="true"/);
+    assert.match(help, /helpCenter\.querySelectorAll\(HELP_FOCUSABLE_SELECTOR\)/);
+    assert.match(help, /trapTabKey\(event, focusableElements, document\.activeElement\)/);
+});
