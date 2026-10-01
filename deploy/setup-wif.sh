@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# One-time setup: Workload Identity Federation for GitHub Actions deployment.
+# Set up or update Workload Identity Federation for GitHub Actions deployment.
 #
-# Run this once before using the deploy workflow.
+# Restricts deployment credentials to this repository's main branch.
 # Prerequisites:
 #   - gcloud CLI authenticated with owner/editor on the project
 #   - GOOGLE_CLOUD_PROJECT set
@@ -73,11 +73,16 @@ if ! gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" \
     --display-name="GitHub OIDC" \
     --issuer-uri="https://token.actions.githubusercontent.com" \
     --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.actor=assertion.actor" \
-    --attribute-condition="assertion.repository == '${GITHUB_REPO}'" \
+    --attribute-condition="assertion.repository == '${GITHUB_REPO}' && assertion.ref == 'refs/heads/main'" \
     --project "$PROJECT" --quiet
   log "  Provider created."
 else
-  log "  Provider already exists — skipping."
+  gcloud iam workload-identity-pools providers update-oidc "$PROVIDER_ID" \
+    --location=global \
+    --workload-identity-pool="$POOL_ID" \
+    --attribute-condition="assertion.repository == '${GITHUB_REPO}' && assertion.ref == 'refs/heads/main'" \
+    --project "$PROJECT" --quiet
+  log "  Provider restricted to ${GITHUB_REPO}:main."
 fi
 
 PROVIDER_NAME="${POOL_NAME}/providers/${PROVIDER_ID}"
