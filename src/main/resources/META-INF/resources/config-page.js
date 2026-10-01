@@ -6,8 +6,8 @@ import { apiFetch } from './api-client.js';
 
 // ── Toggle helpers ────────────────────────────────────────────
 export function closeConfigPage() {
-  document.getElementById('main-page').classList.remove('hidden');
   document.getElementById('config-page').classList.add('hidden');
+  document.getElementById('tab-content').classList.remove('hidden');
   document.getElementById('config-btn').classList.remove('auth-bar-icon-btn--active');
 }
 
@@ -103,7 +103,7 @@ function openConfigPage() {
     })
     .catch(() => {});
   refreshAnkiButtons();
-  document.getElementById('main-page').classList.add('hidden');
+  document.getElementById('tab-content').classList.add('hidden');
   document.getElementById('config-page').classList.remove('hidden');
   document.getElementById('config-btn').classList.add('auth-bar-icon-btn--active');
 }
