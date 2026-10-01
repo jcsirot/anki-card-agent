@@ -1,5 +1,6 @@
 import { initAnki, sendToAnki, checkModelExists, createAnkiModel, ankiTemplatesUpToDate, updateAnkiTemplates } from './anki.js';
-import { initConfigPage } from './config-page.js';
+import { initConfigPage, openConfigPage } from './config-page.js';
+import { initAccountMenu } from './account-menu.js';
 import { buildImageSection, clearAttachedImage, getAttachedImage } from './card-image.js';
 import { checkAuth } from './auth.js';
 import { apiFetch } from './api-client.js';
@@ -103,6 +104,7 @@ checkAuth().then(async email => {
   restoreFromHistory();
 });
 initConfigPage();
+initAccountMenu(openConfigPage);
 
 // ── History API ────────────────────────────────────────────────
 // Set initial state on fresh navigation (not after back/forward).

@@ -49,9 +49,9 @@ async function openConfigFrom(activePanelId) {
         throw new Error('AnkiConnect unavailable in test');
     };
 
-    const { initConfigPage } = await import(`${configPageUrl.href}?test=${Math.random()}`);
+    const { initConfigPage, openConfigPage } = await import(`${configPageUrl.href}?test=${Math.random()}`);
     initConfigPage();
-    byId('config-btn').click();
+    openConfigPage();
     return { byId, tabContent };
 }
 

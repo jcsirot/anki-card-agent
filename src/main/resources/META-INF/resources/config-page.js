@@ -8,7 +8,6 @@ import { apiFetch } from './api-client.js';
 export function closeConfigPage() {
   document.getElementById('config-page').classList.add('hidden');
   document.getElementById('tab-content').classList.remove('hidden');
-  document.getElementById('config-btn').classList.remove('auth-bar-icon-btn--active');
 }
 
 const MODEL_BTN_STATES = {
@@ -94,7 +93,7 @@ async function refreshAnkiButtons() {
   ]);
 }
 
-function openConfigPage() {
+export function openConfigPage() {
   // Load persisted user config from server before showing the page
   apiFetch('/api/user/config')
     .then(r => r.ok ? r.json() : {})
@@ -105,16 +104,10 @@ function openConfigPage() {
   refreshAnkiButtons();
   document.getElementById('tab-content').classList.add('hidden');
   document.getElementById('config-page').classList.remove('hidden');
-  document.getElementById('config-btn').classList.add('auth-bar-icon-btn--active');
 }
 
 // ── Event listeners ───────────────────────────────────────────
 export function initConfigPage() {
-  document.getElementById('config-btn').addEventListener('click', () => {
-    const isConfig = !document.getElementById('config-page').classList.contains('hidden');
-    isConfig ? closeConfigPage() : openConfigPage();
-  });
-
   document.getElementById('config-close-btn').addEventListener('click', closeConfigPage);
 
   document.getElementById('config-create-model-btn').addEventListener('click', async () => {
