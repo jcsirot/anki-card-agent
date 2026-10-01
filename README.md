@@ -308,6 +308,18 @@ The script:
 6. Pushes to Artifact Registry and deploys to Cloud Run
 7. Prints the service URL
 
+### GitHub Actions deployment
+
+After the first deployment has created the Google Cloud service account, configure Workload Identity Federation once:
+
+```bash
+GOOGLE_CLOUD_PROJECT=my-project \
+GITHUB_REPO=jcsirot/anki-card-agent \
+bash deploy/setup-wif.sh
+```
+
+Add the printed `GCP_PROJECT`, `GCP_REGION`, `WIF_PROVIDER`, and `WIF_SERVICE_ACCOUNT` values as repository Actions secrets. Then open **Actions → Deploy to production → Run workflow** and select `main`. The workflow builds and deploys the production image to Cloud Run; it is guarded so deployments from other branches are skipped. It reads application secrets from Google Secret Manager. To enable Flagsmith, create its Secret Manager secret and set the repository Actions variable `FLAGSMITH_ENABLED` to `true`.
+
 To opt into Flagsmith with the local script, set `FLAGSMITH_SERVER_KEY` in the deployment environment. The script creates/updates the `anki-card-agent-flagsmith-server-key` Google Secret Manager secret and binds it to Cloud Run as `FLAGSMITH_SERVER_KEY`; leaving it unset skips this binding. For the GitHub Actions deployment, create that secret in Google Secret Manager first, grant the runtime service account Secret Accessor access (the local deployment script does this), and set the repository variable `FLAGSMITH_ENABLED=true`. The workflow references the Secret Manager secret only when enabled; it never reads or passes the secret value in GitHub Actions. Omitting the variable preserves deployments without Flagsmith.
 
 Cloud Run runtime can be overridden at deploy time:
