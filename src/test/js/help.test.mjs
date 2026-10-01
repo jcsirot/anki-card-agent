@@ -156,6 +156,16 @@ test('Tutorial demo stages bypass live APIs and block sending the sample card', 
     assert.match(help, /tutorial:demo-stage/);
 });
 
+test('Starting either tutorial closes the config page first', async () => {
+    const help = await readFile(new URL('../../main/resources/META-INF/resources/help/help.js', import.meta.url), 'utf8');
+    const startTutorial = help.slice(
+        help.indexOf('function startTutorial(moduleId) {'),
+        help.indexOf('\nfunction moveTutorial(', help.indexOf('function startTutorial(moduleId) {'))
+    );
+
+    assert.match(startTutorial, /activeModule = module;\s*closeConfigPage\(\);\s*if \(module\.id === 'library'\)/);
+});
+
 test('Correction pencils are highlighted together with a reduced-motion fallback', async () => {
     const css = await readFile(new URL('../../main/resources/META-INF/resources/style.css', import.meta.url), 'utf8');
     const cardAgent = getHelpModule('card-agent');

@@ -242,10 +242,10 @@ function startTutorial(moduleId) {
     tutorialState = { module, index: 0 };
     activeModule = module;
 
+    closeConfigPage();
     if (module.id === 'library') {
         switchTab('library');
     } else {
-        closeConfigPage();
         switchTab('card-agent');
     }
     helpCenter.classList.add('hidden');

@@ -104,6 +104,43 @@
 
     <p id="help-status" class="library-status library-status--error hidden" role="status"></p>
     <p id="feature-error" class="library-status library-status--error hidden" role="alert"></p>
+
+    <!-- Config page -->
+    <div id="config-page" class="hidden">
+      <header class="config-header">
+        <h1>⚙️ Configuration</h1>
+        <button id="config-close-btn" class="config-close-btn" title="Fermer sans sauvegarder" aria-label="Fermer">✕</button>
+      </header>
+      <main class="config-main">
+        <section class="config-section">
+          <h2>Anki</h2>
+          <div class="form-group">
+            <label for="config-deck-name">Nom du deck</label>
+            <input type="text" id="config-deck-name" class="form-control" placeholder="Default" autocomplete="off" />
+            <small class="form-hint">Le deck dans lequel les nouvelles cartes seront ajoutées.</small>
+          </div>
+          <div class="form-group">
+            <label>Type de note</label>
+            <div>
+              <button id="config-create-model-btn" class="btn-model-setup" disabled>⏳ Vérification…</button>
+            </div>
+            <small class="form-hint">Crée le type de note <strong id="config-model-name"></strong> dans Anki.</small>
+          </div>
+          <div class="form-group">
+            <label>Templates du type de note</label>
+            <div>
+              <button id="config-update-templates-btn" class="btn-model-setup" disabled>⏳ Vérification…</button>
+            </div>
+            <small class="form-hint">Met à jour les templates HTML/CSS du type de note si une nouvelle version est disponible.</small>
+          </div>
+        </section>
+      </main>
+      <footer class="config-footer">
+        <button id="config-save-btn" class="btn-primary">💾 Sauvegarder</button>
+      </footer>
+    </div>
+
+    <div id="tab-content">
     <!-- ── Tab navigation ────────────────────────────────────── -->
     <nav class="tab-nav" aria-label="Navigation principale">
       <a href="#card-agent" class="tab-link" data-tab="card-agent">🃏 Card Agent</a>
@@ -114,41 +151,6 @@
 
     <!-- ── Card Agent tab ─────────────────────────────────────── -->
     <div id="tab-card-agent">
-
-      <!-- Config page -->
-      <div id="config-page" class="hidden">
-        <header class="config-header">
-          <h1>⚙️ Configuration</h1>
-          <button id="config-close-btn" class="config-close-btn" title="Fermer sans sauvegarder" aria-label="Fermer">✕</button>
-        </header>
-        <main class="config-main">
-          <section class="config-section">
-            <h2>Anki</h2>
-            <div class="form-group">
-              <label for="config-deck-name">Nom du deck</label>
-              <input type="text" id="config-deck-name" class="form-control" placeholder="Default" autocomplete="off" />
-              <small class="form-hint">Le deck dans lequel les nouvelles cartes seront ajoutées.</small>
-            </div>
-            <div class="form-group">
-              <label>Type de note</label>
-              <div>
-                <button id="config-create-model-btn" class="btn-model-setup" disabled>⏳ Vérification…</button>
-              </div>
-              <small class="form-hint">Crée le type de note <strong id="config-model-name"></strong> dans Anki.</small>
-            </div>
-            <div class="form-group">
-              <label>Templates du type de note</label>
-              <div>
-                <button id="config-update-templates-btn" class="btn-model-setup" disabled>⏳ Vérification…</button>
-              </div>
-              <small class="form-hint">Met à jour les templates HTML/CSS du type de note si une nouvelle version est disponible.</small>
-            </div>
-          </section>
-        </main>
-        <footer class="config-footer">
-          <button id="config-save-btn" class="btn-primary">💾 Sauvegarder</button>
-        </footer>
-      </div>
 
       <!-- Main card agent page -->
       <div id="main-page">
@@ -409,6 +411,7 @@
       </section>
     </div><!-- /#tab-mangas -->
 
+    </div><!-- /#tab-content -->
     </div><!-- /.container -->
   </div><!-- /#app-content -->
 
