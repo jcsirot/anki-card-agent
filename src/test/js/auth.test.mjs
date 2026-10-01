@@ -48,6 +48,12 @@ test('missing or failed pictures leave the initials avatar visible', () => {
     assert.equal(image.src, '');
 
     setUserAvatar('alice@example.com', 'https://example.com/avatar.png');
+    assert.equal(image.src, 'https://example.com/avatar.png');
+    image.onload();
+    assert.equal(image.classList.contains('hidden'), false);
+    assert.equal(initials.classList.contains('hidden'), true);
+
+    setUserAvatar('alice@example.com', 'https://example.com/missing-avatar.png');
     image.onerror();
     assert.equal(initials.textContent, 'AL');
     assert.equal(initials.classList.contains('hidden'), false);
