@@ -81,7 +81,7 @@ export default {
         {
             title: 'Préparer le type de note et le deck',
             blocks: [
-                { type: 'paragraph', text: 'Au premier accès, si le type de note nécessaire n’existe pas, l’application propose de le créer dans Anki. Vous pouvez aussi ouvrir Configuration (icône engrenage) pour choisir le deck, créer le type de note ou mettre à jour ses templates.' },
+                { type: 'paragraph', text: 'Au premier accès, si le type de note nécessaire n’existe pas, l’application propose de le créer dans Anki. Vous pouvez aussi ouvrir le menu de votre compte en haut à droite, puis Configuration, pour choisir le deck, créer le type de note ou mettre à jour ses templates.' },
                 { type: 'paragraph', text: 'Le type de note créé contient les champs nécessaires à la phrase, sa version avec furigana, la traduction, l’image éventuelle, la grammaire et le vocabulaire. Une fenêtre peut proposer la mise à jour des templates lorsqu’une nouvelle version est disponible.' },
             ],
         },

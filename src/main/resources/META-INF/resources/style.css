@@ -885,7 +885,7 @@ input[type="text"]:disabled {
   z-index: 100;
 }
 
-.auth-bar .auth-email { opacity: 0.8; }
+.auth-bar .auth-email { opacity: 0.9; }
 
 .auth-bar .btn-secondary {
   font-size: 0.8rem;
@@ -980,22 +980,104 @@ input[type="text"]:disabled {
   flex-shrink: 0;
 }
 
-/* ── Auth bar icon button (config) ───────────────────────────── */
-.auth-bar-icon-btn {
+/* ── Account menu ───────────────────────────────────────────── */
+.account-menu {
+  position: relative;
+}
+
+.account-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, 55vw);
+  height: 36px;
+  padding: 3px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.account-menu-trigger:hover,
+.account-menu-trigger[aria-expanded="true"] {
+  background: rgba(255,255,255,0.12);
+}
+.account-menu-trigger:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.user-avatar,
+.user-avatar-initials {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+}
+.user-avatar {
+  object-fit: cover;
+}
+.user-avatar-initials {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: transparent;
-  border: 1px solid rgba(255,255,255,0.35);
-  border-radius: 6px;
-  color: #fff;
-  cursor: pointer;
-  transition: background 0.15s;
+  background: #dbeafe;
+  color: #0f3460;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
-.auth-bar-icon-btn:hover { background: rgba(255,255,255,0.15); }
-.auth-bar-icon-btn--active { background: rgba(255,255,255,0.25); border-color: rgba(255,255,255,0.7); }
+.account-menu-trigger .auth-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-menu-chevron {
+  flex: 0 0 16px;
+  transition: transform 0.15s;
+}
+.account-menu-trigger[aria-expanded="true"] .account-menu-chevron {
+  transform: rotate(180deg);
+}
+
+.account-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 120;
+  width: 208px;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1a1a2e;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.account-menu-item:hover,
+.account-menu-item:focus-visible {
+  outline: none;
+  background: #f1f5f9;
+}
+.account-menu-item--danger {
+  color: #b42318;
+}
 
 /* ── Config page layout ──────────────────────────────────────── */
 #config-page {
@@ -2105,6 +2187,12 @@ input[type="text"]:disabled {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .account-menu-trigger {
+    max-width: 55vw;
+    gap: 6px;
+    padding: 3px 4px;
   }
 
   .help-dialog {
