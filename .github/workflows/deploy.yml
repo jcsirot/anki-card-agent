@@ -1,12 +1,14 @@
-name: Deploy to Cloud Run
+name: Deploy to production
 
 on:
   workflow_dispatch:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     name: Build & Deploy
     runs-on: ubuntu-latest
+    environment: production
     permissions:
       contents: read
       id-token: write   # required for Workload Identity Federation
@@ -34,6 +36,11 @@ jobs:
           service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
           token_format: access_token
 
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT }}
+
       - name: Configure Docker for Artifact Registry
         uses: docker/login-action@v3
         with:
@@ -42,11 +49,12 @@ jobs:
           password: ${{ steps.auth.outputs.access_token }}
 
       - name: Build & push Docker image
+        env:
+          GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
         run: |
-          PROJECT="${{ secrets.GCP_PROJECT }}"
-          REGION="${{ secrets.GCP_REGION }}"
           SERVICE="anki-card-agent"
-          IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${SERVICE}/${SERVICE}"
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/${SERVICE}/${SERVICE}"
           GIT_TAG="${GITHUB_SHA::7}"
 
           docker build --platform linux/amd64 \
@@ -61,27 +69,30 @@ jobs:
 
       - name: Deploy to Cloud Run
         env:
+          GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+          FLAGSMITH_ENABLED: ${{ vars.FLAGSMITH_ENABLED }}
           MOKURO_BUCKET: ${{ vars.MOKURO_BUCKET }}
           MOKURO_QUOTA_BYTES: ${{ vars.MOKURO_QUOTA_BYTES || '5368709120' }}
         run: |
           SERVICE="anki-card-agent"
           : "${MOKURO_BUCKET:?Set the repository variable MOKURO_BUCKET}"
-          SA_EMAIL="${SERVICE}-sa@${{ secrets.GCP_PROJECT }}.iam.gserviceaccount.com"
+          SA_EMAIL="${SERVICE}-sa@${GCP_PROJECT}.iam.gserviceaccount.com"
           RUN_SECRETS="\
           GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
           GOOGLE_CLIENT_ID=${SERVICE}-google-client-id:latest,\
           GOOGLE_CLIENT_SECRET=${SERVICE}-google-client-secret:latest,\
           ANKI_ALLOWED_EMAILS=${SERVICE}-anki-allowed-emails:latest"
-          if [[ "${{ vars.FLAGSMITH_ENABLED }}" == "true" ]]; then
+          if [[ "$FLAGSMITH_ENABLED" == "true" ]]; then
             RUN_SECRETS+=",FLAGSMITH_SERVER_KEY=${SERVICE}-flagsmith-server-key:latest"
           fi
           gcloud run deploy "$SERVICE" \
             --image "$IMAGE_TAG" \
-            --region "${{ secrets.GCP_REGION }}" \
+            --region "$GCP_REGION" \
             --platform managed \
             --allow-unauthenticated \
             --service-account "$SA_EMAIL" \
-            --set-env-vars="GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT }},MOKURO_BUCKET=${MOKURO_BUCKET},MOKURO_QUOTA_BYTES=${MOKURO_QUOTA_BYTES}" \
+            --set-env-vars="GOOGLE_CLOUD_PROJECT=${GCP_PROJECT},MOKURO_BUCKET=${MOKURO_BUCKET},MOKURO_QUOTA_BYTES=${MOKURO_QUOTA_BYTES}" \
             --set-secrets="$RUN_SECRETS" \
             --memory=1Gi \
             --cpu=1 \
@@ -89,14 +100,17 @@ jobs:
             --max-instances=5 \
             --concurrency=10 \
             --timeout=60 \
-            --project "${{ secrets.GCP_PROJECT }}" \
+            --project "$GCP_PROJECT" \
             --quiet
 
       - name: Print deployment URL
+        env:
+          GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
         run: |
           URL=$(gcloud run services describe anki-card-agent \
-            --region "${{ secrets.GCP_REGION }}" \
-            --project "${{ secrets.GCP_PROJECT }}" \
+            --region "$GCP_REGION" \
+            --project "$GCP_PROJECT" \
             --format="value(status.url)")
           echo "✅ Deployed: ${URL}"
           echo "### Deployed to Cloud Run" >> "$GITHUB_STEP_SUMMARY"
