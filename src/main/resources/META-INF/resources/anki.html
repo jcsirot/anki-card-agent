@@ -386,32 +386,32 @@
       </section>
     </div><!-- /#tab-library -->
 
-    <!-- ── Local manga library ──────────────────────────────── -->
+    <!-- ── Cloud manga library ──────────────────────────────── -->
     <div id="tab-mangas" class="hidden">
       <header>
         <h1>🖼️ Mangas</h1>
-        <p class="subtitle">Lisez vos volumes Mokuro locaux dans le navigateur</p>
+        <p class="subtitle">Lisez vos volumes Mokuro privés stockés dans le cloud</p>
       </header>
 
       <section class="input-section">
-        <h2 class="library-section-title">Importer un volume Mokuro local</h2>
+        <h2 class="library-section-title">Importer des volumes Mokuro</h2>
         <p class="library-help-text">
-          Sélectionnez le dossier contenant le fichier <code>.mokuro</code> et ses images.
-          Les fichiers restent sur votre ordinateur.
+          Sélectionnez le dossier racine contenant les fichiers <code>.mokuro</code> et les sous-dossiers d’images.
+          Chaque volume est détecté et peut être importé séparément. Les archives <code>.zip</code> ne sont pas envoyées.
         </p>
         <div class="btn-row">
-          <button id="library-mokuro-pick-btn" class="btn-primary">Choisir un dossier</button>
+          <button id="library-mokuro-pick-btn" class="btn-primary">Choisir le dossier des volumes</button>
           <input type="file" id="library-mokuro-folder-input" webkitdirectory directory multiple class="file-input-hidden" />
-          <select id="library-mokuro-file-select" class="form-control hidden" aria-label="Volume Mokuro"></select>
-          <button id="library-mokuro-import-btn" class="btn-secondary hidden">Ajouter le volume</button>
         </div>
         <p id="library-mokuro-status" class="library-status hidden"></p>
+        <div id="library-mokuro-import-list" class="library-list mokuro-import-grid hidden"></div>
+        <p id="library-mokuro-quota" class="library-item-meta"></p>
       </section>
 
       <section class="input-section" style="margin-top: 16px;">
-        <h2 class="library-section-title">Mes volumes Mokuro locaux</h2>
+        <h2 class="library-section-title">Mes volumes Mokuro</h2>
         <p id="library-mokuro-empty" class="library-empty-text hidden">
-          Aucun volume Mokuro local.
+          Aucun volume Mokuro dans le cloud.
         </p>
         <div id="library-mokuro-list" class="library-list hidden"></div>
       </section>

@@ -60,8 +60,12 @@ jobs:
           echo "IMAGE_TAG=${IMAGE}:${GIT_TAG}" >> "$GITHUB_ENV"
 
       - name: Deploy to Cloud Run
+        env:
+          MOKURO_BUCKET: ${{ vars.MOKURO_BUCKET }}
+          MOKURO_QUOTA_BYTES: ${{ vars.MOKURO_QUOTA_BYTES || '5368709120' }}
         run: |
           SERVICE="anki-card-agent"
+          : "${MOKURO_BUCKET:?Set the repository variable MOKURO_BUCKET}"
           SA_EMAIL="${SERVICE}-sa@${{ secrets.GCP_PROJECT }}.iam.gserviceaccount.com"
           RUN_SECRETS="\
           GEMINI_API_KEY=${SERVICE}-gemini-api-key:latest,\
@@ -77,7 +81,7 @@ jobs:
             --platform managed \
             --allow-unauthenticated \
             --service-account "$SA_EMAIL" \
-            --set-env-vars="GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT }}" \
+            --set-env-vars="GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT }},MOKURO_BUCKET=${MOKURO_BUCKET},MOKURO_QUOTA_BYTES=${MOKURO_QUOTA_BYTES}" \
             --set-secrets="$RUN_SECRETS" \
             --memory=1Gi \
             --cpu=1 \
