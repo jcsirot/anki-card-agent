@@ -16,6 +16,7 @@ import com.google.cloud.storage.StorageOptions;
 import com.google.api.gax.paging.Page;
 import io.quarkus.arc.lookup.LookupIfProperty;
 import io.quarkus.arc.profile.IfBuildProfile;
+import io.quarkus.scheduler.Scheduled;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -57,6 +58,8 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
     private static final String VOLUMES_COLLECTION = "volumes";
     private static final String UPLOADS_COLLECTION = "uploads";
     private static final String TARGETS_COLLECTION = "targets";
+    private static final String DELETION_STATUS_FIELD = "deletionStatus";
+    private static final String DELETING_STATUS = "deleting";
     private static final String STORAGE_SCOPE = "https://www.googleapis.com/auth/devstorage.read_write";
     private static final long UPLOAD_EXPIRY_SECONDS = 24 * 60 * 60;
 
@@ -330,8 +333,10 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
     @Override
     public Library list(String ownerId) {
         cleanupExpiredUploads(ownerId);
+        retryDeletingVolumes(ownerId);
         DocumentSnapshot owner = get(ownerDocument(ownerId));
         List<MokuroVolume> items = getQuery(volumes(ownerId).get()).getDocuments().stream()
+                .filter(snapshot -> !isDeleting(snapshot))
                 .map(snapshot -> withMokuroSha256(ownerId, snapshot))
                 .sorted(Comparator.comparing(MokuroVolume::createdAt).reversed())
                 .toList();
@@ -347,7 +352,9 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
     public Optional<MokuroVolume> get(String ownerId, String volumeId) {
         if (!isUuid(volumeId)) return Optional.empty();
         DocumentSnapshot snapshot = get(volumes(ownerId).document(volumeId).get());
-        return snapshot.exists() ? Optional.of(withMokuroSha256(ownerId, snapshot)) : Optional.empty();
+        return snapshot.exists() && !isDeleting(snapshot)
+                ? Optional.of(withMokuroSha256(ownerId, snapshot))
+                : Optional.empty();
     }
 
     @Override
@@ -372,24 +379,79 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
 
     @Override
     public boolean delete(String ownerId, String volumeId) {
-        Optional<MokuroVolume> volume = get(ownerId, volumeId);
-        if (volume.isEmpty()) return false;
-        deleteObjects(objectPrefix(ownerId, volumeId));
-        DocumentReference owner = ownerDocument(ownerId);
+        if (!markVolumeDeleting(ownerId, volumeId)) return false;
+        finishVolumeDeletion(ownerId, volumeId);
+        return true;
+    }
+
+    @Scheduled(every = "5m", delayed = "30s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    void retryDeletingVolumes() {
+        List<QueryDocumentSnapshot> owners = getQuery(firestore.collection(ROOT_COLLECTION).get()).getDocuments();
+        for (QueryDocumentSnapshot owner : owners) {
+            retryDeletingVolumes(owner.getId());
+        }
+    }
+
+    private void retryDeletingVolumes(String ownerId) {
+        List<QueryDocumentSnapshot> deletingVolumes = getQuery(
+                volumes(ownerId).whereEqualTo(DELETION_STATUS_FIELD, DELETING_STATUS).get()
+        ).getDocuments();
+        for (QueryDocumentSnapshot volume : deletingVolumes) {
+            try {
+                finishVolumeDeletion(ownerId, volume.getId());
+            } catch (RuntimeException e) {
+                LOG.errorf(e, "Failed to resume Mokuro volume deletion %s for owner %s",
+                        volume.getId(), ownerId);
+            }
+        }
+    }
+
+    private boolean markVolumeDeleting(String ownerId, String volumeId) {
+        if (!isUuid(volumeId)) return false;
         DocumentReference volumeRef = volumes(ownerId).document(volumeId);
         return runTransaction(transaction -> {
-            DocumentSnapshot ownerSnapshot = transaction.get(owner).get();
             DocumentSnapshot volumeSnapshot = transaction.get(volumeRef).get();
             if (!volumeSnapshot.exists()) return false;
+            String deletionStatus = volumeSnapshot.getString(DELETION_STATUS_FIELD);
+            if (deletionStatus == null || deletionStatus.isBlank()) {
+                transaction.update(volumeRef, DELETION_STATUS_FIELD, DELETING_STATUS);
+            } else if (!DELETING_STATUS.equals(deletionStatus)) {
+                throw new IllegalStateException("Le volume Mokuro a un état de suppression inconnu.");
+            }
+            return true;
+        }, "Impossible de marquer le volume Mokuro pour suppression.");
+    }
+
+    private void finishVolumeDeletion(String ownerId, String volumeId) {
+        DocumentReference volumeRef = volumes(ownerId).document(volumeId);
+        DocumentSnapshot volumeSnapshot = get(volumeRef.get());
+        if (!volumeSnapshot.exists()) return;
+        if (!isDeleting(volumeSnapshot)) {
+            throw new IllegalStateException("Le volume Mokuro n’est pas marqué pour suppression.");
+        }
+
+        deleteObjects(objectPrefix(ownerId, volumeId));
+        DocumentReference owner = ownerDocument(ownerId);
+        runTransaction(transaction -> {
+            DocumentSnapshot ownerSnapshot = transaction.get(owner).get();
+            DocumentSnapshot currentVolume = transaction.get(volumeRef).get();
+            if (!currentVolume.exists()) return null;
+            if (!isDeleting(currentVolume)) {
+                throw new IllegalStateException("Le volume Mokuro n’est pas marqué pour suppression.");
+            }
             long usedBytes = numeric(ownerSnapshot.get("usedBytes"));
-            long sizeBytes = numeric(volumeSnapshot.get("sizeBytes"));
+            long sizeBytes = numeric(currentVolume.get("sizeBytes"));
             transaction.set(owner, Map.of(
                     "usedBytes", Math.max(0, usedBytes - sizeBytes),
                     "reservedBytes", numeric(ownerSnapshot.get("reservedBytes"))
             ));
             transaction.delete(volumeRef);
-            return true;
+            return null;
         }, "Impossible de supprimer le volume Mokuro.");
+    }
+
+    private boolean isDeleting(DocumentSnapshot snapshot) {
+        return DELETING_STATUS.equals(snapshot.getString(DELETION_STATUS_FIELD));
     }
 
     private String startResumableUpload(String objectName, long sizeBytes) {
