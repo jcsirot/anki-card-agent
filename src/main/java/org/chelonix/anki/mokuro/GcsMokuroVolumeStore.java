@@ -69,6 +69,9 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
     @ConfigProperty(name = "anki.mokuro.quota-bytes")
     long quotaBytes;
 
+    @ConfigProperty(name = "anki.mokuro.gcs.endpoint", defaultValue = "https://storage.googleapis.com")
+    String gcsEndpoint;
+
     @Inject
     Firestore firestore;
 
@@ -88,7 +91,8 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
         if (quotaBytes <= 0) {
             throw new IllegalStateException("La configuration anki.mokuro.quota-bytes doit être positive.");
         }
-        storage = StorageOptions.getDefaultInstance().getService();
+        URI endpoint = configuredGcsEndpoint();
+        storage = StorageOptions.newBuilder().setHost(endpoint.toString()).build().getService();
         try {
             credentials = GoogleCredentials.getApplicationDefault()
                     .createScoped(List.of(STORAGE_SCOPE));
@@ -462,7 +466,9 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
                     "name", objectName,
                     "contentType", "application/octet-stream"
             ));
-            URI uri = URI.create("https://storage.googleapis.com/upload/storage/v1/b/"
+            URI endpoint = configuredGcsEndpoint();
+            URI uri = URI.create(endpoint.toString().replaceAll("/+$", "")
+                    + "/upload/storage/v1/b/"
                     + URLEncoder.encode(bucketName, StandardCharsets.UTF_8)
                     + "/o?uploadType=resumable");
             HttpRequest request = HttpRequest.newBuilder(uri)
@@ -479,10 +485,9 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
             String location = response.headers().firstValue("Location")
                     .orElseThrow(() -> new IllegalStateException("Google Cloud Storage n’a pas fourni d’URL d’import."));
             URI sessionUri = URI.create(location);
-            if (!"https".equalsIgnoreCase(sessionUri.getScheme())
-                    || !"storage.googleapis.com".equalsIgnoreCase(sessionUri.getHost())
+            if (!sameOrigin(endpoint, sessionUri)
                     || sessionUri.getUserInfo() != null
-                    || (sessionUri.getPort() != -1 && sessionUri.getPort() != 443)) {
+                    || sessionUri.getFragment() != null) {
                 throw new IllegalStateException("Google Cloud Storage a fourni une URL d’import invalide.");
             }
             return sessionUri.toString();
@@ -492,6 +497,42 @@ public class GcsMokuroVolumeStore implements MokuroVolumeStore {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("La création de la session d’import a été interrompue.", e);
         }
+    }
+
+    private URI configuredGcsEndpoint() {
+        URI endpoint;
+        try {
+            endpoint = URI.create(gcsEndpoint);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("L’URL de l’endpoint Google Cloud Storage est invalide.", e);
+        }
+        String scheme = endpoint.getScheme();
+        boolean secureEndpoint = "https".equalsIgnoreCase(scheme);
+        boolean localEmulator = "http".equalsIgnoreCase(scheme)
+                && ("localhost".equalsIgnoreCase(endpoint.getHost()) || "127.0.0.1".equals(endpoint.getHost()));
+        if (endpoint.getHost() == null
+                || endpoint.getUserInfo() != null
+                || endpoint.getQuery() != null
+                || endpoint.getFragment() != null
+                || (!secureEndpoint && !localEmulator)) {
+            throw new IllegalStateException("L’URL de l’endpoint Google Cloud Storage est invalide.");
+        }
+        return endpoint;
+    }
+
+    private boolean sameOrigin(URI expected, URI actual) {
+        return expected.getScheme() != null
+                && expected.getScheme().equalsIgnoreCase(actual.getScheme())
+                && expected.getHost() != null
+                && expected.getHost().equalsIgnoreCase(actual.getHost())
+                && effectivePort(expected) == effectivePort(actual);
+    }
+
+    private int effectivePort(URI uri) {
+        if (uri.getPort() != -1) return uri.getPort();
+        if ("https".equalsIgnoreCase(uri.getScheme())) return 443;
+        if ("http".equalsIgnoreCase(uri.getScheme())) return 80;
+        return -1;
     }
 
     private void validateImageReferences(MokuroVolumeSupport.ParsedDocument document, Set<String> paths) {

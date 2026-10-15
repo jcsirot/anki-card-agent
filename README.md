@@ -285,11 +285,14 @@ mvn package -Pnative
 # JVM test suite
 mvn test
 
+# JVM unit + integration tests (integration tests use Docker emulators)
+./mvnw verify --no-transfer-progress
+
 # JavaScript test suite
 node --test 'src/test/js/*.test.mjs'
 ```
 
-JVM tests use `@QuarkusTest` + RestAssured and run under the `%test` profile (OIDC disabled, file storage for both user config and library; Flagsmith unconfigured and no live calls). JavaScript tests use Node's built-in test runner and do not require a browser dependency. CI runs the Java suite with `./mvnw verify --no-transfer-progress` and the JavaScript suite separately with Node.js. `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
+JVM unit tests use `@QuarkusTest` + RestAssured and run under the `%test` profile. Maven's `verify` phase also runs `*IT` integration tests through Failsafe; the Mokuro storage integration test starts Firestore and GCS emulators with Testcontainers, so Docker must be available and host port `4443` free. JavaScript tests use Node's built-in test runner and do not require a browser dependency. CI runs the Java suite with `./mvnw verify --no-transfer-progress` and the JavaScript suite separately with Node.js. `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
 
 ## Regenerate `jmdict.csv`
 
