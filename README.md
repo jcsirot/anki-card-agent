@@ -37,8 +37,8 @@ Backed by Google Gemini AI — deployed on Google Cloud Run at [anki.chelonix.or
 - **Google authentication** — only allowlisted email addresses can access the app
 - **User config** persisted per user (deck name) — file-based locally, Firestore in production
 - **Personal text library** persisted per user (file locally, Firestore in production)
-- **Mangas tab (feature-flagged)** — enabled users in Chromium-based browsers can open local `.mokuro` volumes from a selected folder, with OCR overlays rendered over the page image; the native path is kept in IndexedDB when available, with a session-only folder-selection fallback
-- **Dynamic reader tabs** — open multiple library texts and local Mokuro volumes, each in its own closable tab
+- **Mangas tab (feature-flagged)** — scan one selected root folder, detect Mokuro volumes and import them independently without uploading ZIP archives; files go directly to Google Cloud Storage in production, with a 5 GiB quota per user
+- **Dynamic reader tabs** — open multiple library texts and cloud-backed Mokuro volumes, each in its own closable tab
 - **Progressive web UI** served by Quarkus
 
 ---
@@ -59,6 +59,7 @@ flowchart TD
         NPR["NotePayloadResource\nPOST /api/anki/note-payload\nGET /api/anki/config"]
         UCR["UserConfigResource\nGET/PUT /api/user/config"]
         LR["LibraryResource\nGET/POST /api/library/texts\nGET /api/library/texts/{id}"]
+        MR["MokuroResource\nvolume upload/list/read/delete"]
         RR["ReaderResource\nPOST /api/reader/upload\nGET /api/reader/page"]
         MA["MorphologicalAnalyzer\n(Kuromoji)"]
         TAI["TranslationAiService"]
@@ -69,11 +70,13 @@ flowchart TD
         NM["AnkiNoteMapper"]
         UCS["UserConfigStore\n(file or Firestore)"]
         LTS["LibraryTextStore\n(file or Firestore)"]
+        MVS["MokuroVolumeStore\n(file or GCS + Firestore)"]
     end
 
     Gemini["Google Gemini API"]
     AnkiConnect["AnkiConnect\n(port 8765)"]
     Firestore["Cloud Firestore"]
+    GCS["Private Google Cloud Storage bucket"]
 
     UI -->|"1. analyze"| AR
     AR --> MA
@@ -90,15 +93,19 @@ flowchart TD
     UI -->|"4. note-payload"| NPR
     UI -->|"library CRUD + open text"| LR
     UI -->|"reader pagination"| RR
-    UI -->|"local Mokuro folder + page images"| Mokuro["Mokuro reader\n(File System Access + IndexedDB)"]
+    UI -->|"authenticated volume metadata and page reads"| MR
+    UI -->|"resumable file uploads"| GCS
     NPR --> NM
     NPR --> MA
     NPR --> UCS
     RR --> JMD
     LR --> LTS
+    MR --> MVS
     UCR --> UCS
     UCS -.->|prod profile| Firestore
     LTS -.->|prod profile| Firestore
+    MVS -.->|quota and catalog| Firestore
+    MVS -.->|private volume files| GCS
     AnkiJS -->|"5. addNote (direct)"| AnkiConnect
 ```
 
@@ -110,11 +117,12 @@ All packages are under `org.chelonix.anki`.
 |---|---|
 | `agent` | AI services: `TranslationAiService`, `VocabularyAiService`, `GrammarAiService` — card generation prompts; `GrammarDiagramAiService` — jp-* HTML diagram generation |
 | `card` | Domain model: `AnkiCard`, `CardRequest`, `GrammarSection`, `VocabularyItem`, `PartOfSpeech` |
-| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `GrammarDiagramResource`, `UserConfigResource`, `LibraryResource`, `AuthResource`, `LogoutResource`, `BuildInfoResource` |
+| `resource` | REST endpoints: `CardResource`, `NotePayloadResource`, `GrammarDiagramResource`, `UserConfigResource`, `LibraryResource`, `MokuroResource`, `AuthResource`, `LogoutResource`, `BuildInfoResource` |
 | `anki` | AnkiConnect data types + `AnkiCard → Anki fields` mapping (`AnkiNoteMapper`) + `AnkiFields` constants |
 | `analysis` | `AnalysisResource` (`/api/analyze` endpoints) + `MorphologicalAnalyzer` (Kuromoji wrapper + `annotateAnki()`/`annotateRuby()`) + `Token` record |
 | `userconfig` | `UserConfigStore` interface, `FileUserConfigStore`, `FirestoreUserConfigStore`, `FirestoreProducer` |
 | `library` | `LibraryTextStore` interface + `FileLibraryTextStore` and `FirestoreLibraryTextStore` |
+| `mokuro` | `MokuroVolumeStore` interface; local filesystem backend for development/tests and private GCS objects plus Firestore quota/catalog in production |
 | `reader` | Reader API (`ReaderResource`) and text paging (`TextStore`) |
 | `dictionary` | `DictionaryResource`, `JMDictService`, `DictionaryEntry` |
 | `security` | `EmailAllowlistAugmentor` — grants the `user` role to allowlisted emails |
@@ -132,8 +140,8 @@ Files located in `src/main/resources/META-INF/resources/`.
 | `library.js` | Library UI (list, import, open in reader) |
 | `reader.js` | Reader UI (analysis cache, settings, pagination, per-tab state) |
 | `mokuro-format.js` | Mokuro JSON validation, safe relative paths and OCR overlay geometry |
-| `mokuro-store.js` | Browser-only IndexedDB metadata and File System Access helpers for local Mokuro volumes |
-| `mokuro-reader.js` | Local Mokuro page rendering, image loading and OCR overlays |
+| `mokuro-store.js` | Volume image resolution, resumable GCS upload and authenticated Mokuro volume API client |
+| `mokuro-reader.js` | Cloud-backed Mokuro page loading and OCR overlays |
 | `anki.js` | Dedicated module for sending notes to AnkiConnect (called from the browser) |
 | `auth.js` | `checkAuth()` — calls `/api/auth/me`, redirects to `/` on 401/403/opaqueredirect |
 | `api-client.js` | `apiFetch()` wrapper — detects expired sessions (401/403/opaqueredirect) and redirects to login |
@@ -177,6 +185,8 @@ cp .env.example .env
 | `ANKI_ALLOWED_EMAILS` | Comma-separated list of allowed Google emails |
 | `GOOGLE_CLOUD_PROJECT` | GCP project ID (deployment only) |
 | `GOOGLE_CLOUD_REGION` | GCP region, default `europe-west1` (deployment only) |
+| `MOKURO_BUCKET` | Private Google Cloud Storage bucket for volume files (required in production) |
+| `MOKURO_QUOTA_BYTES` | Per-user quota in bytes; default `5368709120` (5 GiB) |
 | `FLAGSMITH_SERVER_KEY` | Optional Flagsmith Cloud **server-side SDK token** (`ser.*`), never sent to browsers |
 
 Key properties in `application.properties`:
@@ -188,6 +198,9 @@ Key properties in `application.properties`:
 | `anki.note-type` | `Anki Agent` | Anki note type name |
 | `anki.user-config.backend` | `file` | Storage backend: `file` or `firestore` |
 | `anki.library.backend` | `file` | Library storage backend: `file` or `firestore` |
+| `anki.mokuro.backend` | `file` | Mokuro storage backend: `file` locally/tests or `gcs` in production |
+| `anki.mokuro.bucket` | unset | Private GCS bucket name; required by the production backend |
+| `anki.mokuro.quota-bytes` | `5368709120` | Per-user Mokuro storage quota in bytes |
 | `anki.flagsmith.server-key` | unset | Server-only token for local evaluation; without it Mangas stays disabled |
 
 ### Mangas feature flag
@@ -272,11 +285,14 @@ mvn package -Pnative
 # JVM test suite
 mvn test
 
+# JVM unit + integration tests (integration tests use Docker emulators)
+./mvnw verify --no-transfer-progress
+
 # JavaScript test suite
 node --test 'src/test/js/*.test.mjs'
 ```
 
-JVM tests use `@QuarkusTest` + RestAssured and run under the `%test` profile (OIDC disabled, file storage for both user config and library; Flagsmith unconfigured and no live calls). JavaScript tests use Node's built-in test runner and do not require a browser dependency. CI runs the Java suite with `./mvnw verify --no-transfer-progress` and the JavaScript suite separately with Node.js. `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
+JVM unit tests use `@QuarkusTest` + RestAssured and run under the `%test` profile. Maven's `verify` phase also runs `*IT` integration tests through Failsafe; the Mokuro storage integration test starts Firestore and GCS emulators with Testcontainers, so Docker must be available and host port `4443` free. JavaScript tests use Node's built-in test runner and do not require a browser dependency. CI runs the Java suite with `./mvnw verify --no-transfer-progress` and the JavaScript suite separately with Node.js. `GEMINI_API_KEY` must be set for `CardResourceTest`, since it makes real AI calls to the services in the `agent` package.
 
 ## Regenerate `jmdict.csv`
 
@@ -300,13 +316,17 @@ bash deploy/deploy.sh
 ```
 
 The script:
-1. Enables required GCP APIs (Cloud Run, Firestore, Secret Manager, Artifact Registry)
-2. Creates a dedicated service account with minimal permissions
-3. Stores secrets in Secret Manager (never in env vars)
-4. Initialises the Firestore database if needed
-5. Builds the Docker image (Maven runs locally, Docker only packages)
-6. Pushes to Artifact Registry and deploys to Cloud Run
-7. Prints the service URL
+1. Enables required GCP APIs (Cloud Run, Firestore, Cloud Storage, Secret Manager, Artifact Registry)
+2. Creates a private, uniform-access Mokuro bucket if needed and grants the runtime service account object access
+3. Applies the bucket CORS policy for the application and local development origins
+4. Creates a dedicated service account with minimal permissions
+5. Stores secrets in Secret Manager (never in env vars)
+6. Initialises the Firestore database if needed
+7. Builds the Docker image (Maven runs locally, Docker only packages)
+8. Pushes to Artifact Registry and deploys to Cloud Run
+9. Prints the service URL
+
+Set `MOKURO_BUCKET` in `.env` before deploying. For GitHub Actions deployments, also configure the repository variable `MOKURO_BUCKET`; provision the bucket and runtime service-account access once with `deploy/deploy.sh`.
 
 ### GitHub Actions deployment
 

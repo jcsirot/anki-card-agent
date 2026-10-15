@@ -6,9 +6,8 @@ import {
     resolveRelativePath,
 } from './mokuro-format.js';
 import {
-    ensureDirectoryPermission,
-    readLocalFile,
-    updateLocalVolumePage,
+    readMokuroVolumeFile,
+    updateMokuroVolumePage,
 } from './mokuro-store.js';
 
 let initialized = false;
@@ -120,11 +119,7 @@ export function initMokuroReader() {
         resultSection.classList.remove('hidden');
 
         try {
-            if (state.volume.directoryHandle && !await ensureDirectoryPermission(state.volume.directoryHandle)) {
-                throw new Error('L’accès au dossier local a été refusé.');
-            }
-
-            const mokuroFile = await readLocalFile(state.volume, state.volume.mokuroPath);
+            const mokuroFile = await readMokuroVolumeFile(state.volume.id, state.volume.mokuroPath);
             const raw = await mokuroFile.text();
             state.document = parseMokuro(raw, state.volume.mokuroPath);
             state.currentPage = clampPage(state.currentPage, state.document.pages.length);
@@ -166,7 +161,7 @@ export function initMokuroReader() {
             updateZoomControls(state);
             statusEl.classList.add('hidden');
             resultSection.classList.remove('hidden');
-            await updateLocalVolumePage(state.volume.id, state.currentPage);
+            await updateMokuroVolumePage(state.volume.id, state.currentPage);
         } catch (error) {
             if (sequence !== renderSequence) return;
             showError(formatPageError(error, page.imgPath));
@@ -308,7 +303,7 @@ async function readImageFile(volume, imagePath, volumeName) {
     const uniqueCandidates = [...new Set(candidates)];
     for (const candidate of uniqueCandidates) {
         try {
-            return await readLocalFile(volume, candidate);
+            return await readMokuroVolumeFile(volume.id, candidate);
         } catch (error) {
             if (error?.name !== 'NotFoundError') {
                 throw error;

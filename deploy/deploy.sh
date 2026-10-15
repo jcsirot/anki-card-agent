@@ -34,6 +34,8 @@ CLOUD_RUN_CONCURRENCY="${CLOUD_RUN_CONCURRENCY:-10}"
 : "${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}"
 : "${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}"
 : "${ANKI_ALLOWED_EMAILS:?Set ANKI_ALLOWED_EMAILS}"
+: "${MOKURO_BUCKET:?Set MOKURO_BUCKET to a globally unique bucket name}"
+MOKURO_QUOTA_BYTES="${MOKURO_QUOTA_BYTES:-5368709120}"
 
 log() { echo "▶ $*"; }
 
@@ -43,6 +45,7 @@ gcloud services enable \
   run.googleapis.com \
   artifactregistry.googleapis.com \
   firestore.googleapis.com \
+  storage.googleapis.com \
   secretmanager.googleapis.com \
   --project "$PROJECT" --quiet
 
@@ -65,6 +68,22 @@ gcloud projects add-iam-policy-binding "$PROJECT" \
   --member="serviceAccount:${SA_EMAIL}" \
   --role="roles/secretmanager.secretAccessor" \
   --condition=None --quiet
+
+# Create a private bucket for Mokuro objects if it does not exist yet.
+if ! gcloud storage buckets describe "gs://${MOKURO_BUCKET}" --project "$PROJECT" &>/dev/null; then
+  gcloud storage buckets create "gs://${MOKURO_BUCKET}" \
+    --project "$PROJECT" \
+    --location "$REGION" \
+    --uniform-bucket-level-access \
+    --public-access-prevention
+fi
+gcloud storage buckets update "gs://${MOKURO_BUCKET}" \
+  --cors-file=deploy/mokuro-bucket-cors.json \
+  --public-access-prevention
+gcloud storage buckets add-iam-policy-binding "gs://${MOKURO_BUCKET}" \
+  --member="serviceAccount:${SA_EMAIL}" \
+  --role="roles/storage.objectUser" \
+  --quiet
 
 # ── 3. Initialize Firestore (native mode, if not yet created) ─────────────────
 log "Ensuring Firestore database exists..."
@@ -147,7 +166,7 @@ gcloud run deploy "$SERVICE" \
   --platform managed \
   --allow-unauthenticated \
   --service-account "$SA_EMAIL" \
-  --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT}" \
+  --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT},MOKURO_BUCKET=${MOKURO_BUCKET},MOKURO_QUOTA_BYTES=${MOKURO_QUOTA_BYTES}" \
   --set-secrets="$RUN_SECRETS" \
   --memory="${CLOUD_RUN_MEMORY}" \
   --cpu="${CLOUD_RUN_CPU}" \

@@ -1,0 +1,12 @@
+[
+  {
+    "origin": [
+      "https://anki.chelonix.org",
+      "http://localhost:8080",
+      "http://127.0.0.1:8080"
+    ],
+    "method": ["PUT"],
+    "responseHeader": ["Content-Type", "Range", "ETag"],
+    "maxAgeSeconds": 3600
+  }
+]
